@@ -49,7 +49,7 @@ The names are the operator contract.
 | `AUTH_SECRET` | secret | At least 32 characters. Rotating it signs everyone out. |
 | `BOOTSTRAP_EMAIL` | secret | First administrator; remove it after enrollment. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | secrets | Optional. Without both, Google endpoints answer 404 and codes keep working. |
-| `APP_CLIENTS` | variable | JSON array of `{ id, project, redirect, scopes }`; scopes from `read`, `propose`, `publish`. |
+| `APP_CLIENTS` | variable | JSON array of `{ id, project, redirect, scopes }` for legacy apps. See [authoring apps](#authoring-apps) for explicit resource binding. |
 
 Host options that are not bindings: `projectCreation`
 (`bootstrap-only` default, `founders`, `any-verified-user`, recorded on the
@@ -659,3 +659,44 @@ session:
 
 Never copy a local `cf` or OAuth login into a secret, and never paste a secret
 value into an issue, chat, commit or log.
+
+### Authoring apps
+
+The opt-in [authoring profile](hosted-authoring.md#opt-in-mcp-authoring) uses a
+distinct audience. Keep legacy clients and their resources unchanged. For
+example, a synthetic, separately registered authoring client can be configured
+in `APP_CLIENTS` as follows.
+
+```json
+{
+  "id": "review-example",
+  "project": "sample",
+  "redirect": "https://agent.example.test/oauth/callback",
+  "resource": "/mcp/authoring",
+  "scopes": ["mcp:read", "mcp:propose", "mcp:edit", "mcp:bulk"]
+}
+```
+
+Add the corresponding resource to `createOAuthServer` with that exact path,
+`projectId: "sample"`, `authoringEnvironment: "Staging"` and the host's maximum
+scopes. The client requests the full audience URL on the issuer origin. An
+omitted scope requests only `mcp:read`. Consent starts with no boxes checked.
+A registration cannot mix legacy and authoring scopes.
+
+| Effect | Required in addition to `mcp:read` |
+| --- | --- |
+| Read visible content, history and diagnostics | None |
+| Stage and inspect a proposal | `mcp:propose` |
+| Save one ordinary draft | `mcp:edit` |
+| Apply a reviewed proposal | `mcp:propose` and `mcp:edit` |
+| Stage or apply a bulk change | `mcp:edit` and `mcp:bulk` |
+| Change entry lifecycle | `mcp:edit` and `mcp:lifecycle` |
+| Read permitted asset versions | `mcp:assets` |
+| Stage a private asset or link a permitted version | `mcp:assets` and `mcp:edit` |
+| Review and apply publication | Active admin and `mcp:publish` |
+| Read recent project operation summaries | Active admin and `mcp:audit` |
+
+Requirements accumulate when operations are combined. Approval is a separate
+first-party action. Enforce current membership, grant, client registration,
+resource and host policy at every protected call. Do not enable build
+credentials on this endpoint. Manage grants and membership in the console.

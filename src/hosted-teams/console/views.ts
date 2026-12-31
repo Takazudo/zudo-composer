@@ -60,6 +60,7 @@ export interface DocumentViewProps { title: string; body: SafeHtml; viewer: Team
  * `allow` | `deny` and one `scope` field per selected scope; nothing is preselected.
  */
 export interface ConsentViewProps {
+  authoring?: { environment: string; returnHost: string };
   action: string; clientId: string; project: ConsoleProjectRef; person: { name: string; email: string }; resource: string;
   scopes: readonly { scope: string; description: string }[]; message: string | null;
 }
@@ -461,6 +462,7 @@ ${errorSummary(errors, labels)}
 <h2 class="zc-teams-section__title" id="consent-app">${props.clientId}</h2>
 <p class="zc-teams-section__intro">${fill(labels.consentIntro, { client: props.clientId, name: props.person.name, email: props.person.email, project: props.project.name })}</p>
 <p class="zc-teams-section__intro">${labels.consentResource}: <span class="zc-teams-mono">${props.resource}</span></p>
+${props.authoring && html`<p class="zc-teams-section__intro">${fill(labels.consentDestination ?? "{environment} · {host}", { environment: props.authoring.environment, host: props.authoring.returnHost })}</p>`}
 <form class="zc-teams-form" method="post" action="${props.action}">
 <fieldset class="zc-teams-choices"${errors.length ? html` aria-describedby="consent-error" aria-invalid="true"` : null}>
 <legend class="zc-teams-field__label">${labels.consentChoose}</legend>

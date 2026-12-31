@@ -28,7 +28,7 @@ export interface TeamsConsoleLabels {
   connectedAppsTitle: string; connectedAppsEmpty: string; appName: string; appProject: string; appScopes: string; appLastUsed: string; appExpires: string; revokeApp: string; never: string; appRevoked: string;
   scopeNames: Readonly<Record<string, string>>; scopeDescriptions: Readonly<Record<string, string>>;
   // OAuth consent
-  consentTitle: string; consentIntro: string; consentResource: string; consentChoose: string; consentNothingSelected: string; consentAllow: string; consentDeny: string;
+  consentDestination?: string; consentTitle: string; consentIntro: string; consentResource: string; consentChoose: string; consentNothingSelected: string; consentAllow: string; consentDeny: string;
   signOutTitle: string; signOutIntro: string;
   // Members
   membersTitle: string; membersIntro: string; name: string; google: string; yes: string; no: string; you: string;
@@ -88,8 +88,24 @@ export const teamsConsoleLabels: TeamsConsoleLabels = {
   connectGoogle: "Connect Google", googleConnectedNotice: "Google connected.",
   connectedAppsTitle: "Connected apps", connectedAppsEmpty: "No apps are connected.", appName: "App", appProject: "Project", appScopes: "Access",
   appLastUsed: "Last used", appExpires: "Expires", revokeApp: "Disconnect", never: "Never", appRevoked: "App disconnected. Its tokens no longer work.",
-  scopeNames: { read: "Read", propose: "Propose", publish: "Publish" },
+  consentDestination: "Environment {environment} · Return to {host}",
+  scopeNames: { "mcp:read": "Read workspace",
+    "mcp:propose": "Propose edits",
+    "mcp:edit": "Save drafts",
+    "mcp:bulk": "Bulk changes",
+    "mcp:lifecycle": "Entry status",
+    "mcp:assets": "Assets",
+    "mcp:publish": "Publish workspace",
+    "mcp:audit": "Operation history", read: "Read", propose: "Propose", publish: "Publish" },
   scopeDescriptions: {
+    "mcp:read": "Read permitted saved and published values and history",
+    "mcp:propose": "Prepare changes for a person to review",
+    "mcp:edit": "Create and edit permitted drafts directly without publishing",
+    "mcp:bulk": "Stage multiple edits and save them after approval",
+    "mcp:lifecycle": "Trash, restore or change publication status after approval",
+    "mcp:assets": "Inspect permitted versions and stage private uploads with draft access",
+    "mcp:publish": "Publish all pending changes to the CMS after administrator approval",
+    "mcp:audit": "Read recent content operation summaries",
     read: "Read published Content and the drafts members can see",
     propose: "Propose field changes for a person to review; nothing is saved until a member applies it",
     publish: "Publish changes a member has reviewed",
@@ -171,8 +187,24 @@ export const teamsConsoleLabelsJa: TeamsConsoleLabels = {
   connectGoogle: "Googleを接続", googleConnectedNotice: "Googleを接続しました。",
   connectedAppsTitle: "接続済みアプリ", connectedAppsEmpty: "接続済みのアプリはありません。", appName: "アプリ", appProject: "プロジェクト", appScopes: "アクセス",
   appLastUsed: "最終使用", appExpires: "有効期限", revokeApp: "接続を解除", never: "なし", appRevoked: "アプリの接続を解除しました。そのトークンはもう使えません。",
-  scopeNames: { read: "読み取り", propose: "提案", publish: "公開" },
+  consentDestination: "環境 {environment} ・ 戻り先 {host}",
+  scopeNames: { "mcp:read": "ワークスペースの閲覧",
+    "mcp:propose": "編集の提案",
+    "mcp:edit": "下書きの保存",
+    "mcp:bulk": "一括変更",
+    "mcp:lifecycle": "公開状態の変更",
+    "mcp:assets": "素材",
+    "mcp:publish": "ワークスペースの公開",
+    "mcp:audit": "操作履歴", read: "読み取り", propose: "提案", publish: "公開" },
   scopeDescriptions: {
+    "mcp:read": "許可された下書き、公開内容と履歴を閲覧します。",
+    "mcp:propose": "人が確認する変更案を作成します。",
+    "mcp:edit": "許可された下書きを直接作成、編集します。公開はしません。",
+    "mcp:bulk": "複数の変更を準備し、承認後に保存します。",
+    "mcp:lifecycle": "承認後にゴミ箱への移動、復元、公開状態の変更を行います。",
+    "mcp:assets": "許可された版を閲覧し、編集権限があれば非公開で仮保存します。",
+    "mcp:publish": "管理者の承認後に保留中のすべての変更をCMSに公開します。",
+    "mcp:audit": "最近のコンテンツ操作の概要を閲覧します。",
     read: "公開済みのContentと、メンバーが見られる下書きを読み取ります",
     propose: "人が確認するためのフィールド変更を提案します。メンバーが適用するまで何も保存されません",
     publish: "メンバーが確認した変更を公開します",

@@ -36,6 +36,11 @@ export interface AuthoringHead { generation: number; mutationToken: string }
 export interface AuthoringCommit { expectedMutationToken: string; upserts: readonly RecordEnvelope[]; deletes: readonly string[] }
 export type AuthoringSeed = Readonly<Record<string, readonly RecordEnvelope[]>>;
 export interface HostedAuthoringStore {
+  /** Verify the exact schema and heads without running any initialization or seed logic. */
+  verifyExisting?(): Promise<void>;
+  /** Server-only. A private receipt is never accepted in a public domain commit body. */
+  commitReviewed?(change: AuthoringCommit, receipt: { id: string; digest: string }, recheck: () => Promise<void>): Promise<AuthoringHead>;
+  reviewedDigest?(id: string): Promise<string | null>;
   readonly domains: readonly string[];
   /** Creates the tables and writes `seed()` once, in one batch. A workspace that exists is never reseeded. */
   initialize(seed: () => Promise<AuthoringSeed> | AuthoringSeed): Promise<"created" | "existing">;
@@ -88,14 +93,46 @@ export function createD1HostedAuthoringStore(db: D1DatabaseLike, options: { doma
     if (!row) throw new HostedAuthoringError("not-found", `The authoring workspace has no ${domain} domain; initialize it first.`);
     return { generation: Number(row.generation), mutationToken: String(row.token) };
   }
+  async function verifyExisting() {
+    if (await classify() !== "current") throw new HostedAuthoringError("incompatible", "Initialize the workspace through the editor first.");
+    await verifyHeads();
+  }
+  async function verifyHeads() {
+    const heads = (await prepare("SELECT domain FROM authoring_head").all<Row>()).results ?? [];
+    const missing = domains.filter(domain => !heads.some(row => row.domain === domain));
+    if (missing.length === domains.length) throw new HostedAuthoringError("incompatible", "The authoring tables exist but hold no workspace; nothing was changed.");
+    if (missing.length) throw new HostedAuthoringError("incompatible", `The authoring workspace has no ${missing.join(", ")} domain; it is never reseeded. Recover it from its own records.`);
+  }
+  async function commit(domain: string, change: AuthoringCommit, receipt?: { id: string; digest: string }, recheck?: () => Promise<void>) {
+    known(domain);
+    if (typeof change?.expectedMutationToken !== "string" || !Array.isArray(change.upserts) || !Array.isArray(change.deletes)) invalid("A commit needs the expected token, upserts and deletes.");
+    const ids = [...change.upserts.map(record => record.id), ...change.deletes];
+    if (new Set(ids).size !== ids.length) invalid("A commit names a record twice.");
+    for (const record of change.upserts) assertAuthoringRecord(record);
+    for (const id of change.deletes) if (typeof id !== "string" || !ID_PATTERN.test(id)) invalid("A deleted record needs a safe id.");
+    const current = await readHead(domain);
+    if (current.mutationToken !== change.expectedMutationToken) throw new HostedAuthoringError("conflict", "The workspace changed; nothing was written. Re-read and retry.");
+    const token = randomToken();
+    const statements = [
+      prepare("UPDATE authoring_head SET generation = generation + 1, token = ? WHERE domain = ? AND token = ?", token, domain, change.expectedMutationToken),
+      // Postcondition: the head moved from exactly the expected token. changes() counts the statement just completed.
+      prepare("INSERT INTO authoring_guard (ok) SELECT NULL WHERE changes() <> 1"),
+    ];
+    for (const record of change.upserts) statements.push(prepare("INSERT INTO authoring_record (domain, id, json, digest) VALUES (?, ?, ?, ?) ON CONFLICT (domain, id) DO UPDATE SET json = excluded.json, digest = excluded.digest",
+      domain, record.id, record.json, await recordDigest(record.json)));
+    for (const id of change.deletes) statements.push(prepare("DELETE FROM authoring_record WHERE domain = ? AND id = ?", domain, id));
+    // The leading underscore cannot be registered as a domain. No additional table or head.
+    if (receipt) statements.push(prepare("INSERT INTO authoring_record(domain,id,json,digest) VALUES('_mcp',?,?,?)",
+      receipt.id, JSON.stringify(receipt), receipt.digest));
+    await recheck?.();
+    await batch(statements);
+    return { generation: current.generation + 1, mutationToken: token };
+  }
   return {
     domains,
     async initialize(seed) {
       if (await classify() === "current") {
-        const heads = (await prepare("SELECT domain FROM authoring_head").all<Row>()).results ?? [];
-        const missing = domains.filter(domain => !heads.some(row => row.domain === domain));
-        if (missing.length === domains.length) throw new HostedAuthoringError("incompatible", "The authoring tables exist but hold no workspace; nothing was changed.");
-        if (missing.length) throw new HostedAuthoringError("incompatible", `The authoring workspace has no ${missing.join(", ")} domain; it is never reseeded. Recover it from its own records.`);
+        await verifyHeads();
         return "existing";
       }
       const records = await seed();
@@ -134,26 +171,12 @@ export function createD1HostedAuthoringStore(db: D1DatabaseLike, options: { doma
       const row = await prepare("SELECT json FROM authoring_record WHERE domain = ? AND id = ?", domain, id).first<Row>();
       return row ? { id, json: String(row.json) } : undefined;
     },
-    async commit(domain, change) {
-      known(domain);
-      if (typeof change?.expectedMutationToken !== "string" || !Array.isArray(change.upserts) || !Array.isArray(change.deletes)) invalid("A commit needs the expected token, upserts and deletes.");
-      const ids = [...change.upserts.map(record => record.id), ...change.deletes];
-      if (new Set(ids).size !== ids.length) invalid("A commit names a record twice.");
-      for (const record of change.upserts) assertAuthoringRecord(record);
-      for (const id of change.deletes) if (typeof id !== "string" || !ID_PATTERN.test(id)) invalid("A deleted record needs a safe id.");
-      const current = await readHead(domain);
-      if (current.mutationToken !== change.expectedMutationToken) throw new HostedAuthoringError("conflict", "The workspace changed; nothing was written. Re-read and retry.");
-      const token = randomToken();
-      const statements = [
-        prepare("UPDATE authoring_head SET generation = generation + 1, token = ? WHERE domain = ? AND token = ?", token, domain, change.expectedMutationToken),
-        // Postcondition: the head moved from exactly the expected token. changes() counts the statement just completed.
-        prepare("INSERT INTO authoring_guard (ok) SELECT NULL WHERE changes() <> 1"),
-      ];
-      for (const record of change.upserts) statements.push(prepare("INSERT INTO authoring_record (domain, id, json, digest) VALUES (?, ?, ?, ?) ON CONFLICT (domain, id) DO UPDATE SET json = excluded.json, digest = excluded.digest",
-        domain, record.id, record.json, await recordDigest(record.json)));
-      for (const id of change.deletes) statements.push(prepare("DELETE FROM authoring_record WHERE domain = ? AND id = ?", domain, id));
-      await batch(statements);
-      return { generation: current.generation + 1, mutationToken: token };
+    verifyExisting,
+    commit: (domain, change) => commit(domain, change),
+    commitReviewed: (change, receipt, recheck) => commit("content", change, receipt, recheck),
+    async reviewedDigest(id) {
+      const row = await prepare("SELECT digest FROM authoring_record WHERE domain='_mcp' AND id=?", id).first<Row>();
+      return row ? String(row.digest) : null;
     },
   };
 }

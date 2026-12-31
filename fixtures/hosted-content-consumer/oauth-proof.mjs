@@ -1,7 +1,7 @@
 /* global URLSearchParams */
 // OAuth app access acceptance on the local Worker runtime (workerd through Miniflare) and local D1, through public
 // entries only (`zudo-composer/hosted-teams`, `/hosted-teams/oauth`, `/hosted-teams/testing`, `/hosted-content`,
-// `/hosted-content/mcp`, `/hosted-content/testing`). A scripted MCP client discovers the authorization server from the
+// `/hosted-content/mcp`, `/hosted-content/testing`, `/hosted-authoring/server`). A scripted MCP client discovers the authorization server from the
 // 401 challenge, completes PKCE consent with a subset (read only), calls an allowed tool, is refused a tool outside its
 // grant, refreshes, replays within the grace window, has the connection revoked on later reuse, and loses access after
 // revoking it under Connected apps and after an admin revokes the member. MAIL is an in-memory sink; every other
@@ -15,12 +15,18 @@ import { Miniflare } from "miniflare";
 import { OAUTH_REPLAY_GRACE_SECONDS } from "zudo-composer/hosted-teams/oauth";
 import { applyTeamsMigrations } from "zudo-composer/hosted-teams";
 import { createMemoryMailSink, createRecordingOutbound } from "zudo-composer/hosted-teams/testing";
+import { createHostedContentConformanceSeed } from "zudo-composer/hosted-content/testing";
+import { AUTHORING_LEDGER_SCHEMA, contentRecordsFromHostedProvider, createD1HostedAuthoringStore } from "zudo-composer/hosted-authoring/server";
 
 const ORIGIN = "https://cms.oauth.test";
 const SECRET = "oauth-proof-secret-0123456789abcdefghijkl";
 const FOUNDER = "founder@oauth.test", MEMBER = "member@oauth.test";
 const CALLBACK = "https://agent.example.test/oauth/callback";
-const CLIENTS = JSON.stringify([{ id: "proof-agent", project: "pinsel", redirect: CALLBACK, scopes: ["read", "propose"] }]);
+const authoringClients = [
+  { id: "chatgpt-style", redirect: "https://chatgpt.example.test/connector/oauth/callback" },
+  { id: "claude", redirect: "https://claude.example.test/api/mcp/auth_callback" },
+].map(client => ({ ...client, project: "pinsel", resource: "/mcp/authoring", scopes: ["mcp:read", "mcp:edit", "mcp:publish"] }));
+const CLIENTS = JSON.stringify([...authoringClients, { id: "proof-agent", project: "pinsel", redirect: CALLBACK, scopes: ["read", "propose"] }]);
 const SESSION_COOKIE = "__Host-zc-session";
 
 const workerSource = `
@@ -29,9 +35,11 @@ import { bearerChallenge, createOAuthServer, resolveBearer } from "zudo-composer
 import { HostedContentError, createHostedContentService, createMemoryContentAiProposalStore } from "zudo-composer/hosted-content";
 import { createHostedContentConformancePolicy, createHostedContentConformanceSeed, createMemoryHostedStorage } from "zudo-composer/hosted-content/testing";
 import { createHostedMcpSession, createStreamableHttpMcpHandler } from "zudo-composer/hosted-content/mcp";
+import { createD1AuthoringLedger, createD1HostedAuthoringStore, createHostedAuthoringMcpHandler, existingAuthoringWorkspace } from "zudo-composer/hosted-authoring/server";
 const PROJECT = "pinsel";
 const OPTIONS = { projectCreation: "bootstrap-only", bootstrapProject: { id: PROJECT, name: "Pinsel" } };
-const oauth = createOAuthServer({ resources: [{ path: "/mcp", projectId: PROJECT, scopes: ["read", "propose"] }] });
+const oauth = createOAuthServer({ resources: [
+  { path: "/mcp/authoring", projectId: PROJECT, authoringEnvironment: "Trial", scopes: ["mcp:read", "mcp:edit", "mcp:publish"] }, { path: "/mcp", projectId: PROJECT, scopes: ["read", "propose"] }] });
 const storage = createMemoryHostedStorage(createHostedContentConformanceSeed()).storage;
 const store = createMemoryContentAiProposalStore();
 const digest = async value => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))), byte => byte.toString(16).padStart(2, "0")).join("");
@@ -47,6 +55,21 @@ export default { async fetch(request, env) {
   const path = url.pathname;
   const handled = await oauth.handle(request, env);
   if (handled) return handled;
+  if (path === "/mcp/authoring") {
+    const target = { issuer: env.AUTH_ORIGIN, resource: env.AUTH_ORIGIN + path, projectId: PROJECT, environment: "Trial", workspaceId: "editor" };
+    return createHostedAuthoringMcpHandler({
+      target, allowedOrigins: [], published: async () => null, ledger: createD1AuthoringLedger(env.LEDGER),
+      workspace: existingAuthoringWorkspace(createD1HostedAuthoringStore(env.WORKSPACE, { domains: ["content"] }), target.workspaceId),
+      policy: async () => ({ revision: "fixture", scopes: ["mcp:read", "mcp:edit"], model: () => true, entry: () => true, field: () => true, path: () => false }),
+      async resolve(req) {
+        const result = await resolveBearer(req, env, { projectId: PROJECT, resource: path, scope: "mcp:read" });
+        if (!result.ok) return result.response;
+        if (result.principal.kind !== "app") return null;
+        const { kind, userId, grantId, clientId, role, scopes } = result.principal;
+        return { ...target, kind, userId, grantId, clientId, role, scopes };
+      },
+    })(request);
+  }
   if (path === "/mcp") {
     // Cookies are never consulted here: only the bearer token, rechecked on every request.
     const handler = createStreamableHttpMcpHandler({ allowedOrigins: [],
@@ -98,6 +121,7 @@ async function bundle() {
     inputs = Object.keys(chunk.modules);
   }
   assert.ok(inputs.some(input => /server\/hosted-teams\/oauth\.mjs$/.test(input)), "worker bundles the packaged hosted-teams/oauth entry");
+  assert.ok(inputs.some(input => /server\/hosted-authoring\/server\.mjs$/.test(input)), "worker bundles the packaged authoring server");
   for (const input of inputs) assert.ok(!/node:|preact|@takazudo[+/]zfb|vite\/|virtual:|zudo-composer\/src\//.test(input), `Worker graph leak ${input}`);
   return text;
 }
@@ -136,7 +160,9 @@ export async function runOAuthProof({ directory } = {}) {
   const runtime = new Miniflare({ resourcePersistencePath: join(root, "state"), workers: [{
     config: { name: "hosted-oauth-proof", compatibilityDate: "2026-10-01",
       manifest: { mainModule: "worker.mjs", modules: { "worker.mjs": { type: "esm", contents: script } } },
-      env: { DB: { type: "d1", id: "hosted-oauth-proof" }, MAIL: { type: "fetcher", handler: request => mail.binding.fetch(request) },
+      env: { DB: { type: "d1", id: "hosted-oauth-proof" }, WORKSPACE: { type: "d1", id: "authoring-workspace" },
+        LEDGER: { type: "d1", id: "authoring-ledger" },
+        MAIL: { type: "fetcher", handler: request => mail.binding.fetch(request) },
         ...Object.fromEntries(Object.entries(env).map(([key, value]) => [key, { type: "text", value }])) } },
     dev: { outboundService: { type: "fetcher", handler: request => outbound.fetch(request) } },
   }] });
@@ -154,6 +180,10 @@ export async function runOAuthProof({ directory } = {}) {
   try {
     const db = await runtime.getD1Database("DB");
     await applyTeamsMigrations(db);
+    await (await runtime.getD1Database("LEDGER")).prepare(AUTHORING_LEDGER_SCHEMA).run();
+    const workspace = createD1HostedAuthoringStore(await runtime.getD1Database("WORKSPACE"), { domains: ["content"] });
+    await workspace.initialize(async () => ({ content: await contentRecordsFromHostedProvider(createHostedContentConformanceSeed().baselineProviders[0]) }));
+    const initialHead = await workspace.head("content");
     const founder = new Browser(wrapped), member = new Browser(wrapped);
     await founder.request("/auth/code", { method: "POST", form: { email: FOUNDER } });
     await founder.request("/auth/verify", { method: "POST", form: { code: mail.latestCode(FOUNDER) } });
@@ -164,7 +194,7 @@ export async function runOAuthProof({ directory } = {}) {
 
     // The MCP client: JSON-RPC over fetch with only a bearer token, never a cookie.
     let rpcId = 0;
-    const mcp = (token, method, params = {}) => wrapped.fetch(`${ORIGIN}/mcp`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream",
+    const mcp = (token, method, params = {}, path = "/mcp") => wrapped.fetch(ORIGIN + path, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream",
       "MCP-Protocol-Version": "2025-11-25", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method, params }) });
     const tool = async (token, name, args = {}) => { const response = await mcp(token, "tools/call", { name, arguments: args }); assert.equal(response.status, 200, name); return (await response.json()).result.structuredContent; };
     const form = values => new URLSearchParams(values).toString();
@@ -246,16 +276,51 @@ export async function runOAuthProof({ directory } = {}) {
     check("revoking in Connected apps answers 303", (await member.request("/account/connections", { method: "POST", form: { grant: grantId } })).status === 303);
     check("after grant revocation the access token is refused at once", (await mcp(second.tokens.access_token, "tools/list")).status === 401);
 
+    const authoring = (token, name, args = {}) => mcp(token, "tools/call", { name, arguments: args }, "/mcp/authoring");
+    const authoringTokens = [];
+    for (const client of authoringClients) {
+      const resource = ORIGIN + client.resource;
+      const verifier = randomBytes(48).toString("base64url");
+      const authorize = new URL(server.authorization_endpoint);
+      authorize.search = new URLSearchParams({ client_id: client.id, redirect_uri: client.redirect, resource, state: "synthetic",
+        response_type: "code", code_challenge_method: "S256", code_challenge: createHash("sha256").update(verifier).digest("base64url") });
+      const html = await (await member.request(authorize.href)).text();
+      check(client.id + " offers only unchecked read by default", html.includes('value="mcp:read"') &&
+        html.includes("Trial") && html.includes(new URL(client.redirect).host) && !/checked|value="mcp:(edit|publish)"/.test(html));
+      const response = await member.request(authorize.href, { method: "POST", form: { decision: "allow", scope: "mcp:read" } });
+      const callback = new URL(response.headers.get("Location"));
+      assert.equal(callback.origin + callback.pathname, client.redirect);
+      const exchange = { grant_type: "authorization_code", client_id: client.id, resource, redirect_uri: client.redirect,
+        code: callback.searchParams.get("code"), code_verifier: verifier };
+      check(client.id + " refuses a changed callback", (await tokenRequest({ ...exchange, redirect_uri: client.redirect + "/" })).status === 400);
+      const tokens = await (await tokenRequest(exchange)).json();
+      assert.equal(tokens.scope, "mcp:read");
+      issuedTokens.push(tokens.access_token, tokens.refresh_token);
+      check(client.id + " cannot reach legacy MCP", (await mcp(tokens.access_token, "tools/list")).status === 401);
+      authoringTokens.push(tokens.access_token);
+      const guide = await authoring(tokens.access_token, "composer_guide");
+      assert.equal(guide.status, 200);
+      const { source } = (await guide.json()).result.structuredContent.data;
+      const lesson = await authoring(tokens.access_token, "composer_entry_get", { source, perspective: "saved", modelId: "lesson", recordId: "lesson-entry" });
+      check(client.id + " reads the existing workspace with its authoring token", lesson.status === 200 &&
+        (await lesson.json()).result.structuredContent.data.values.title === "日本語の講座");
+      check(client.id + " cannot call a hidden editor tool", (await authoring(tokens.access_token, "composer_content_apply")).status === 403);
+      const apps = await member.request("/account/connections");
+      check(client.id + " appears in Connected apps", apps.status === 200 && (await apps.text()).includes(client.id));
+    }
     // Member revocation by an admin.
     const third = await connect(["read"]);
+    check("legacy tokens cannot reach authoring", (await authoring(third.tokens.access_token, "composer_guide")).status === 401);
     check("a new connection works before the member is revoked", (await tool(third.tokens.access_token, "composer_guide")).ok === true);
     check("the admin revokes the member", (await founder.request("/projects/pinsel/role", { method: "POST", form: { user: memberId, role: "revoked" } })).status === 303);
     check("after member revocation the access token is refused", (await mcp(third.tokens.access_token, "tools/list")).status === 401);
+    for (const token of authoringTokens) assert.equal((await authoring(token, "composer_guide")).status, 401);
+    assert.deepEqual(await workspace.head("content"), initialHead);
     check("after member revocation the refresh token is refused", (await tokenRequest({ grant_type: "refresh_token", client_id: "proof-agent", refresh_token: third.tokens.refresh_token })).status === 400);
 
     const audit = (await db.prepare("SELECT event FROM team_audit WHERE project_id='pinsel' ORDER BY id").all()).results.map(row => row.event);
     check("audit records client grants, refresh reuse, user revocation and member app revocation",
-      audit.filter(event => event === "client-grant").length === 3 && audit.includes("refresh-reuse-revoked") && audit.includes("token-revoked") && audit.includes("app-grants-revoked"));
+      audit.filter(event => event === "client-grant").length === 3 + authoringClients.length && audit.includes("refresh-reuse-revoked") && audit.includes("token-revoked") && audit.includes("app-grants-revoked"));
   } finally { await runtime.dispose(); }
 
   const leaked = responses.filter(response => response.path !== "/oauth/token" && issuedTokens.some(token => response.body.includes(token) || response.headers.includes(token)));
