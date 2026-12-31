@@ -1,4 +1,5 @@
 import { signal, type ReadonlySignal, type Scope, type Signal } from "@takazudo/zfb/zudo-react";
+import { defaultEditorLabels, type EditorLabels } from "../editor-locale";
 
 /** At this width and below the rail opens over the page instead of beside it. */
 export const DRAWER_QUERY = "(max-width: 1049px)";
@@ -12,6 +13,7 @@ const TOAST_MS = 2600;
  * rail, the split and the preview size survive a change of destination.
  */
 export interface FrameState {
+  readonly labels: EditorLabels;
   /** The rail is folded away on a wide window. */
   readonly collapsed: Signal<boolean>;
   /** The rail is open over the page on a narrow window. */
@@ -46,7 +48,7 @@ function mediaSignal(scope: Scope, query: string, changed: (matches: boolean) =>
   return matches;
 }
 
-export function createFrameState(scope: Scope): FrameState {
+export function createFrameState(scope: Scope, labels: EditorLabels = defaultEditorLabels): FrameState {
   const collapsed = signal(false);
   const drawer = signal(false);
   const full = signal(false);
@@ -66,7 +68,7 @@ export function createFrameState(scope: Scope): FrameState {
   let timer: ReturnType<typeof setTimeout> | undefined;
   scope.onCleanup(() => clearTimeout(timer));
   return {
-    collapsed, drawer, full, listWidth, page, narrow, singlePane, toast, used,
+    labels, collapsed, drawer, full, listWidth, page, narrow, singlePane, toast, used,
     openRail() {
       if (narrow.value) drawer.value = true;
       else collapsed.value = false;

@@ -10,6 +10,7 @@ import { loadMarkdownSource } from "../../features/content/load-markdown-source"
 import type { ValueControlContext } from "../../features/content/value-control";
 import { Keyed } from "../../runtime";
 import { bindDocumentTitle } from "../document-title";
+import type { EditorLabels } from "../editor-locale";
 import { Split } from "../frame/split";
 import { TitleBar } from "../frame/title-bar";
 import { WorkspaceFrame } from "../frame/workspace-frame";
@@ -113,9 +114,9 @@ export function Studio({ services: { integration, site, frame }, location, hoste
   const panes = computed(() => { drawn ||= read.value && !inAssets.value; return drawn; });
   // Before that the lists of pages and entries would count nothing, as if the project were empty. The files need none of it.
   const open = computed(() => read.value || inAssets.value || site.phase.value === "failed");
-  return <Show when={open} fallback={() => <OpeningProject />}>{() => (
+  return <Show when={open} fallback={() => <OpeningProject labels={frame.labels} />}>{() => (
     <WorkspaceFrame frame={frame} project={project} rail={<StudioRail studio={studio} assets={assets} />}>
-      <Show when={computed(() => read.value || inAssets.value)} fallback={() => <NotRead site={site} />}>{() => <>
+      <Show when={computed(() => read.value || inAssets.value)} fallback={() => <NotRead site={site} labels={frame.labels} />}>{() => <>
         <Keyed value={heading} by={(value) => String(value.icon !== undefined)}>{(shown) => (
           <TitleBar frame={frame} title={title} detail={computed(() => shown.value.detail)} {...(shown.value.icon ? { icon: computed(() => shown.value.icon ?? "list") } : {})}>
             <Show when={inAssets} fallback={() => (
@@ -205,10 +206,10 @@ function Middle({ studio, context }: { studio: StudioState; context: ValueContro
   );
 }
 
-function NotRead({ site }: { site: AppServices["site"] }): Child {
+function NotRead({ site, labels }: { site: AppServices["site"]; labels: EditorLabels }): Child {
   const trying = signal(false);
   const again = () => { trying.value = true; void site.refresh().finally(() => { trying.value = false; }); };
-  return <div class="cms-no-hits" role="alert"><p>{computed(() => site.error.value ?? "The project could not be read.")}</p><Button busy={trying} on:click={again}>Try again</Button></div>;
+  return <div class="cms-no-hits" role="alert"><p>{computed(() => site.error.value ?? labels.readFailed)}</p><Button busy={trying} on:click={again}>{labels.retry}</Button></div>;
 }
 
 function StudioDialogs({ studio, assets, integration }: { studio: StudioState; assets: AssetsState | null; integration: ProductionProviderIntegration }): Child {

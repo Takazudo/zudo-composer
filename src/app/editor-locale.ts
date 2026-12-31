@@ -1,7 +1,23 @@
+function openingProblem(title: string, text: string) {
+  return Object.freeze({ title, text });
+}
+
 /** Only editor chrome belongs here. Entry data, field names and host diagnostics stay as supplied. */
 const en = {
   opening: "Opening the project…",
   openingFailed: "The editor could not be opened",
+  partFailed: "Part of the editor did not load. Check your connection, then try again.",
+  startFailed: "The editor did not start. Reload this page to try again.",
+  reload: "Reload this page to try again.",
+  readFailed: "The project could not be read.",
+  openFreshCopy: "Open a fresh copy",
+  freshCopyHelp: "A fresh copy starts from the site as its source defines it. The current data is kept.",
+  freshCopyFailed: "A fresh copy could not be opened.",
+  openingProblems: Object.freeze({
+    absent: openingProblem("There is no site to edit yet", "The site of this project has not been generated. Generate it from its source, then try again."),
+    invalid: openingProblem("The site could not be opened", "What its source generated has an error. Fix the source, generate the site again, then try again."),
+    storage: openingProblem("The project could not be opened", "Its data could not be read. Everything saved so far is still there."),
+  }),
   retry: "Try again",
   openNavigation: "Open navigation",
   collapseSidebar: "Collapse sidebar",
@@ -51,10 +67,23 @@ const en = {
 };
 
 export type EditorLabels = Readonly<typeof en>;
+export const defaultEditorLabels: EditorLabels = Object.freeze(en);
 
 const ja: EditorLabels = {
   opening: "プロジェクトを開いています…",
   openingFailed: "エディターを開けませんでした",
+  partFailed: "エディターの一部を読み込めませんでした。接続を確認してから、もう一度お試しください。",
+  startFailed: "エディターを起動できませんでした。ページを再読み込みしてください。",
+  reload: "ページを再読み込みして、もう一度お試しください。",
+  readFailed: "プロジェクトを読み込めませんでした。",
+  openFreshCopy: "新しいコピーを開く",
+  freshCopyHelp: "ソースで定義された初期状態のサイトを新しいコピーとして開きます。現在のデータは保持されます。",
+  freshCopyFailed: "新しいコピーを開けませんでした。",
+  openingProblems: Object.freeze({
+    absent: openingProblem("編集するサイトがまだありません", "このプロジェクトのソースからサイトを生成してから、もう一度お試しください。"),
+    invalid: openingProblem("サイトを開けませんでした", "生成されたサイトにエラーがあります。ソースを修正してサイトを再生成してから、もう一度お試しください。"),
+    storage: openingProblem("プロジェクトを開けませんでした", "データを読み込めませんでした。これまで保存した内容は残っています。"),
+  }),
   retry: "再試行",
   openNavigation: "ナビゲーションを開く",
   collapseSidebar: "サイドバーを閉じる",
@@ -101,6 +130,8 @@ const ja: EditorLabels = {
   restored: (sequence) => `第${sequence}版の内容を新しい版として復元しました。`,
 };
 
+const japaneseEditorLabels = Object.freeze(ja);
+
 export type EditorLocale = "en" | "ja";
 
 /**
@@ -115,5 +146,5 @@ export function resolveEditorLocale(language?: string): EditorLocale {
 export function initializeHostedEditorLocale(root: HTMLElement, language?: string): EditorLabels {
   const locale = resolveEditorLocale(language);
   root.lang = locale;
-  return locale === "ja" ? ja : en;
+  return locale === "ja" ? japaneseEditorLabels : defaultEditorLabels;
 }

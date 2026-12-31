@@ -1,7 +1,8 @@
 /// <reference path="../../features/composer/pack-config.d.ts" />
 // Dedicated hosted-editor build entry; never imported by the installed local tool.
 import { hostedAuthoring } from "virtual:hosted-authoring-app";
-import { loadPart, openEditor } from "../../app/open-editor";
+import { initializeHostedEditorLocale } from "../../app/editor-locale";
+import { openEditor } from "../../app/open-editor";
 import { isLivePageFrame } from "../../features/delivery/live-page-protocol";
 import { isSitePath, isWorkingPreviewPath } from "../../features/delivery/routing";
 import { authoringFetch } from "../../shared/authoring-fetch";
@@ -42,7 +43,8 @@ if (isLivePageFrame()) {
     const themeController = createThemeController(initialTheme);
     shareTheme(themeController);
     const ahead = askAhead(hostedAuthoring, authoringFetch);
-    await openEditor(root, async () => {
+    const labels = initializeHostedEditorLocale(document.documentElement, navigator.language);
+    await openEditor({ root, labels }, async (loadPart) => {
       const { createHostedAuthoringIntegration } = await loadPart(import("./bootstrap"));
       return { themeController, integration: await createHostedAuthoringIntegration({ editing: true, fetchImpl: ahead }) };
     });

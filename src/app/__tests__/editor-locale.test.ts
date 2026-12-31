@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { initializeHostedEditorLocale, resolveEditorLocale } from "../editor-locale";
+import { describe, expect, it, vi } from "vitest";
+import { defaultEditorLabels, initializeHostedEditorLocale, resolveEditorLocale } from "../editor-locale";
 
 const editorRoot = () => document.implementation.createHTMLDocument().documentElement;
 
@@ -34,6 +34,12 @@ describe("hosted editor language", () => {
     const before = preview.outerHTML;
     const ja = initializeHostedEditorLocale(japanese, "ja-JP");
     const en = initializeHostedEditorLocale(english, "en-GB");
+    expect(en).toBe(defaultEditorLabels);
+    for (const labels of [en, ja]) {
+      expect(Object.isFrozen(labels)).toBe(true);
+      expect(Object.isFrozen(labels.openingProblems)).toBe(true);
+      expect(Object.isFrozen(labels.openingProblems.storage)).toBe(true);
+    }
     expect([japanese.lang, english.lang, preview.outerHTML]).toEqual(["ja", "en", before]);
     expect(ja.openNavigation).toBe("ナビゲーションを開く");
     expect(en.openNavigation).toBe("Open navigation");
@@ -53,6 +59,58 @@ describe("hosted editor language", () => {
       expect(labels.publishConflict).toContain(tag === "ja" ? "公開しませんでした" : "nothing was published");
       expect(labels.mine).not.toBe(labels.theirs);
       expect(labels.conflictHelp(1)).not.toBe(labels.conflictHelp(2));
+    }
+  });
+});
+
+const boot = vi.hoisted(() => ({
+  live: vi.fn(), visitor: vi.fn(), preview: vi.fn(), editor: vi.fn(), isLive: vi.fn(),
+}));
+vi.mock("../open-editor", () => ({ openEditor: boot.editor }));
+vi.mock("../../features/delivery/live-page-protocol", () => ({ isLivePageFrame: boot.isLive }));
+vi.mock("../../features/delivery/visitor-entry", () => ({ mountLivePage: boot.live, mountSitePreview: boot.visitor }));
+vi.mock("../../features/composer/active-pack", () => ({ activeComponentProvider: { pack: {} } }));
+vi.mock("../../features/composer/preview/preview-entry", () => ({ mountComposerPreview: boot.preview }));
+vi.mock("../../theme/theme", () => ({ bootstrapTheme: vi.fn(), createThemeController: vi.fn() }));
+vi.mock("../../hosted-authoring/app/theme-cookie", () => ({ shareTheme: vi.fn() }));
+vi.mock("../../hosted-authoring/app/ahead", () => ({ askAhead: vi.fn() }));
+vi.mock("../../hosted-authoring/app/bootstrap", () => ({ createHostedAuthoringIntegration: async () => ({}) }));
+
+describe("hosted entry routing", () => {
+  it.each([
+    ["/content", "editor", "ja-JP"], ["/assets", "editor", "ja"], ["/content", "editor", "JA-jp"],
+    ["/site/about", "visitor", "ja"], ["/website-preview", "visitor", "ja"],
+    ["/composer/preview", "preview", "ja"], ["/content", "live", "ja"],
+  ] satisfies [string, "editor" | "visitor" | "preview" | "live", string][])("sets the language only for editor documents (%s, %s, %s)", async (path, mode, tag) => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    boot.isLive.mockReturnValue(mode === "live");
+    const original = document.documentElement.getAttribute("lang");
+    const url = location.href;
+    const state = history.state;
+    const language = vi.spyOn(navigator, "language", "get").mockReturnValue(tag);
+    const root = document.createElement("div");
+    root.id = "app";
+    document.body.append(root);
+    try {
+      document.documentElement.lang = "fr";
+      history.replaceState(null, "", path);
+      await import("../../hosted-authoring/app/main");
+      await vi.waitFor(() => expect(boot[mode]).toHaveBeenCalledOnce());
+      if (mode === "editor") {
+        const english = tag === "JA-jp";
+        expect(document.documentElement.lang).toBe(english ? "en" : "ja");
+        expect(boot.editor).toHaveBeenCalledWith({ root, labels: expect.objectContaining({ retry: english ? "Try again" : "再試行" }) }, expect.any(Function));
+      } else {
+        expect(document.documentElement.lang).toBe("fr");
+        expect(boot.editor).not.toHaveBeenCalled();
+      }
+    } finally {
+      root.remove();
+      language.mockRestore();
+      history.replaceState(state, "", url);
+      if (original === null) document.documentElement.removeAttribute("lang");
+      else document.documentElement.lang = original;
     }
   });
 });
