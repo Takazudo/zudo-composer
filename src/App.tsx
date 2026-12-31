@@ -1,5 +1,6 @@
 // First: it brings the base stylesheets, and the sheets of all other modules come after them.
 import { OpeningProject } from "./app/opening";
+import type { EditorLabels } from "./app/editor-locale";
 import { domainProviderConfig } from "virtual:composer-domain-providers";
 import { batch, computed, getScope, Show, signal, type Child } from "@takazudo/zfb/zudo-react";
 import { insidePage } from "./shared/admin-pages";
@@ -23,6 +24,7 @@ import { publishPendingState } from "./shared/pending-broadcast";
 import { bootstrapTheme, createThemeController, type ThemeController } from "./theme/theme";
 
 export interface AppProps {
+  readonly labels?: EditorLabels;
   /** Main bootstrapping supplies the already-observing controller. */
   themeController?: ThemeController;
   integration?: ProductionProviderIntegration;
@@ -33,12 +35,6 @@ export interface AppProps {
 }
 
 type OpeningReason = "absent" | "invalid" | "storage";
-
-const OPENING_FAILED: Readonly<Record<OpeningReason, { readonly title: string; readonly text: string }>> = {
-  absent: { title: "There is no site to edit yet", text: "The site of this project has not been generated. Generate it from its source, then try again." },
-  invalid: { title: "The site could not be opened", text: "What its source generated has an error. Fix the source, generate the site again, then try again." },
-  storage: { title: "The project could not be opened", text: "Its data could not be read. Everything saved so far is still there." },
-};
 
 /** What the window holds under the bar. `key` changes exactly when that must be mounted anew. */
 interface View {
@@ -67,7 +63,7 @@ function providerKnown(providers: ProductionProviderIntegration, target: RouteIn
   return known.some(({ descriptor }) => descriptor?.id === target.providerId);
 }
 
-export function App({ adminPages = installedAdminPages, themeController, integration, hostedDemo = false, resetDemo }: AppProps = {}): Child {
+export function App({ labels, adminPages = installedAdminPages, themeController, integration, hostedDemo = false, resetDemo }: AppProps = {}): Child {
   if (domainProviderConfig?.sourceOwned && sourceRecoveryBlocked(() => window.localStorage, window.location.origin, domainProviderConfig.sourceWorkspaceId)) {
     return <div class="cms-app"><MessagePage title="Editing is paused in this browser">
       <p role="alert">An earlier version of the editor stopped before it finished saving a change, and this browser still holds that change. To go on, open the editor in another browser or a private window. Nothing here is deleted.</p>
@@ -80,7 +76,7 @@ export function App({ adminPages = installedAdminPages, themeController, integra
     getSnapshot: () => activeThemeController.getSnapshot(),
     subscribe: (listener) => activeThemeController.subscribe(() => listener()),
   });
-  const frame = createFrameState(scope);
+  const frame = createFrameState(scope, labels);
   const providers = signal(integration ?? createProductionProviderIntegration());
   const site = signal(readSite(providers.value, hostedDemo));
   scope.onCleanup(() => { ownedThemeController?.dispose(); site.value.dispose(); });
@@ -122,7 +118,7 @@ export function App({ adminPages = installedAdminPages, themeController, integra
       const previous = site.value;
       batch(() => { site.value = readSite(replacement, hostedDemo); providers.value = replacement; });
       previous.dispose();
-    } catch (cause) { error.value = cause instanceof Error ? cause.message : "A fresh copy could not be opened."; }
+    } catch (cause) { error.value = cause instanceof Error ? cause.message : frame.labels.freshCopyFailed; }
     finally { replacing = false; busy.value = false; }
   };
 
@@ -217,14 +213,15 @@ export function App({ adminPages = installedAdminPages, themeController, integra
   function OpeningFailed({ reason }: { reason: OpeningReason }): Child {
     // A project that is generated from source has nothing to start over from but that source.
     const replaceable = reason === "storage" && !domainProviderConfig?.sourceOwned;
-    return <MessagePage title={OPENING_FAILED[reason].title}
+    const problem = frame.labels.openingProblems[reason];
+    return <MessagePage title={problem.title}
       detail={reason === "absent" ? null : <Show when={computed(() => Boolean(error.value))}>{() => <p class="cms-message__detail" role="alert">{error}</p>}</Show>}
       actions={<>
-        <Button variant="primary" busy={busy} on:click={() => void retry()}>Try again</Button>
-        {replaceable ? <Button disabled={busy} on:click={() => void openFreshCopy()}>Open a fresh copy</Button> : null}
+        <Button variant="primary" busy={busy} on:click={() => void retry()}>{frame.labels.retry}</Button>
+        {replaceable ? <Button disabled={busy} on:click={() => void openFreshCopy()}>{frame.labels.openFreshCopy}</Button> : null}
       </>}>
-      <p>{OPENING_FAILED[reason].text}</p>
-      {replaceable ? <p>A fresh copy starts from the site as its source defines it. The current data is kept.</p> : null}
+      <p>{problem.text}</p>
+      {replaceable ? <p>{frame.labels.freshCopyHelp}</p> : null}
     </MessagePage>;
   }
 
@@ -240,7 +237,7 @@ export function App({ adminPages = installedAdminPages, themeController, integra
   /** It reads the providers once: other providers mount it anew. */
   function Destination({ kind }: { kind: View["kind"] }): Child {
     switch (kind) {
-      case "opening": return <OpeningProject />;
+      case "opening": return <OpeningProject labels={frame.labels} />;
       case "opening-failed": return <OpeningFailed reason={openingReason.value ?? "storage"} />;
       case "broken-link": return <MessagePage title="This link does not work" actions={toSitemap()}><p>It points to something this project does not have, or part of the link is missing.</p></MessagePage>;
       case "unknown-page": return <MessagePage title="Page not found" actions={toSitemap()}><p>The editor has no page at this address.</p></MessagePage>;
