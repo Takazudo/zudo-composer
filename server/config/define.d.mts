@@ -18,3 +18,4 @@ export type {
 } from "./config";
 export type { ComposerSettingDefaults, ComposerSettings } from "./settings";
 export type { RenderCapabilities } from "./render-capabilities";
+export type { AdminPageService } from "../../src/shared/admin-page-access";
