@@ -6,6 +6,9 @@ const editorRoot = () => document.implementation.createHTMLDocument().documentEl
 describe("hosted editor language", () => {
   it.each([
     ["ja", "ja", "下書きを保存", "下書き", "公開…"],
+    ["ja-JP", "ja", "下書きを保存", "下書き", "公開…"],
+    ["JA-jp", "en", "Save draft", "Drafts", "Publish…"],
+    ["jpn", "en", "Save draft", "Drafts", "Publish…"],
     ["en", "en", "Save draft", "Drafts", "Publish…"],
   ])("matches the Team language for a %s browser", (language, lang, save, drafts, review) => {
     const root = editorRoot();
@@ -14,11 +17,11 @@ describe("hosted editor language", () => {
     expect([root.lang, labels.saveDraft, labels.drafts, labels.reviewPublish]).toEqual([lang, save, drafts, review]);
   });
 
-  it.each(["ja-JP", "JA-jp", "ja-Jpan-JP", "ja-JP-u-ca-japanese"])("accepts the Japanese language tag %s", (tag) => {
+  it.each(["ja-Jpan-JP", "ja-JP-u-ca-japanese", "ja,en;q=0.8", "ja-", "ja_JP", "jargon"])("matches the literal Team prefix for %s", (tag) => {
     expect(resolveEditorLocale(tag)).toBe("ja");
   });
 
-  it.each([undefined, "", "en-US", "fr", "jargon", "ja_JP", "ja-", "ja,en;q=0.8"])("uses English for %s", (tag) => {
+  it.each([undefined, "", "en-US", "fr", "Ja", "jpn-JP", " ja", "en,ja;q=0.8"])("uses English for %s", (tag) => {
     expect(resolveEditorLocale(tag)).toBe("en");
   });
 

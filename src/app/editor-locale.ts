@@ -103,14 +103,12 @@ const ja: EditorLabels = {
 
 export type EditorLocale = "en" | "ja";
 
-/** Use the primary browser language (navigator.language), never the site's publication locale. */
+/**
+ * Match the Team host's case-sensitive "ja" prefix on the browser's primary language.
+ * Use navigator.language as supplied. Canonicalization would also match "JA-jp" and "jpn".
+ */
 export function resolveEditorLocale(language?: string): EditorLocale {
-  if (!language) return "en";
-  try {
-    return new Intl.Locale(language).language === "ja" ? "ja" : "en";
-  } catch {
-    return "en";
-  }
+  return language?.startsWith("ja") ? "ja" : "en";
 }
 
 /** Call only for the hosted editor document, before rendering the opening screen. */
