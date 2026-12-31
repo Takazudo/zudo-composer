@@ -14,7 +14,12 @@ const startOptions: Parameters<typeof startComposerDevServer>[0] = { adminPageSe
 
 const missing = {};
 const incomplete = { authorize: async () => ({ actorId: "editor" }) };
-const numeric = { authorize: async (_request: Request, _page: string, _op: number) => null };
+const numeric = {
+  authorize: async (request: Request, page: string, op: number) => {
+    void [request, page, op];
+    return null;
+  },
+};
 // @ts-expect-error A page service must authorize requests.
 const noAuthority: ComposerDevServerOptions = { adminPageService: missing };
 // @ts-expect-error A successful authorization must include the complete identity.
