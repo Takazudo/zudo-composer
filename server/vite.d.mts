@@ -743,6 +743,20 @@ declare function fsModuleId(absolutePath: string): string;
 declare function appModuleId(relativePath: string): string;
 declare function resolveWorkspaceRoot(configured: string | undefined): string;
 
+/** Only reviewed host configuration supplies these values. No record or URL selects an import. */
+declare const ADMIN_PAGE_ICONS: readonly ["files", "folder", "layers", "list", "network", "image", "file-text", "house"];
+interface AdminPageConfig {
+    readonly id: string;
+    readonly label: string;
+    readonly icon: typeof ADMIN_PAGE_ICONS[number];
+    /** Absolute path under the editor origin. The entire subtree belongs to this page. */
+    readonly prefix: string;
+    /** Public package export, resolved from the host at build time. */
+    readonly module: string;
+    /** Every grant is required. */
+    readonly permissions: readonly string[];
+}
+
 interface ContentValidationConfig {
     module: string;
     id: string;
@@ -1000,6 +1014,7 @@ interface ComposerPaths {
     styles: string;
 }
 interface ResolvedComposerConfig {
+    adminPages: readonly AdminPageConfig[];
     hostDocument: HostDocumentConfig | undefined;
     contentValidation: ContentValidationConfig | undefined;
     nativeEditing: NativeEditingConfig | undefined;

@@ -1,8 +1,8 @@
 import { c as googleStart, f as cancelLink, h as sendLinkCode, l as googleStatus, m as pendingLink, o as googleConnectionProof, p as confirmLink, s as googleEnabled, u as handleGoogleCallback } from "./chunks/google-Bj2B3z8A.mjs";
 import { C as PRIVATE_HEADERS, D as safeReturnPath, E as normalizeName, F as hmacSign, I as hmacVerify, O as sameOrigin, R as randomHex, S as deliverCode, T as normalizeEmail, V as sha256Hex, _ as resolveIdentity, a as issueLoginCode, c as redeemCode, f as clearedSessionCookie, g as readCookie, j as validProjectId, k as seeOther, l as ACTIVE_USER_SQL, m as prepareSession, p as freshSession, s as normalizeCode, u as FRESH_SESSION_SQL, y as signOut, z as randomToken } from "./chunks/codes-Boee-MQe.mjs";
-import { S as revokeConnection, b as readCapped, d as TOO_LARGE, h as listConnections } from "./chunks/oauth-DqVrDO1A.mjs";
-import { _ as revokeMember, a as cancelInvitation, c as invite, d as listProjects, f as projectRole, g as resendInvitation, i as canCreateProject, l as listInvitations, o as changeRole, p as readAudit, s as createProject, u as listMembers } from "./chunks/registry-DaBvviP1.mjs";
-import { n as teamsReady } from "./chunks/readiness-SXUB02yo.mjs";
+import { S as revokeConnection, b as readCapped, d as TOO_LARGE, h as listConnections } from "./chunks/oauth-DbvvFcQ4.mjs";
+import { _ as revokeMember, a as cancelInvitation, c as invite, d as listProjects, f as projectRole, g as resendInvitation, i as canCreateProject, l as listInvitations, o as changeRole, p as readAudit, s as createProject, u as listMembers } from "./chunks/registry-BVmDnh_h.mjs";
+import { i as withProjectMember, n as teamsReady } from "./chunks/readiness-KlTB1NX4.mjs";
 // src/hosted-teams/credentials.ts
 async function admit(env, action, email, network) {
 	if (!network || network.length > 256) return false;
@@ -337,12 +337,29 @@ var teamsConsoleLabels = {
 	revokeApp: "Disconnect",
 	never: "Never",
 	appRevoked: "App disconnected. Its tokens no longer work.",
+	consentDestination: "Environment {environment} · Return to {host}",
 	scopeNames: {
+		"mcp:read": "Read workspace",
+		"mcp:propose": "Propose edits",
+		"mcp:edit": "Save drafts",
+		"mcp:bulk": "Bulk changes",
+		"mcp:lifecycle": "Entry status",
+		"mcp:assets": "Assets",
+		"mcp:publish": "Publish workspace",
+		"mcp:audit": "Operation history",
 		read: "Read",
 		propose: "Propose",
 		publish: "Publish"
 	},
 	scopeDescriptions: {
+		"mcp:read": "Read permitted saved and published values and history",
+		"mcp:propose": "Prepare changes for a person to review",
+		"mcp:edit": "Create and edit permitted drafts directly without publishing",
+		"mcp:bulk": "Stage multiple edits and save them after approval",
+		"mcp:lifecycle": "Trash, restore or change publication status after approval",
+		"mcp:assets": "Inspect permitted versions and stage private uploads with draft access",
+		"mcp:publish": "Publish all pending changes to the CMS after administrator approval",
+		"mcp:audit": "Read recent content operation summaries",
 		read: "Read published Content and the drafts members can see",
 		propose: "Propose field changes for a person to review; nothing is saved until a member applies it",
 		publish: "Publish changes a member has reviewed"
@@ -529,12 +546,29 @@ var teamsConsoleLabelsJa = {
 	revokeApp: "接続を解除",
 	never: "なし",
 	appRevoked: "アプリの接続を解除しました。そのトークンはもう使えません。",
+	consentDestination: "環境 {environment} ・ 戻り先 {host}",
 	scopeNames: {
+		"mcp:read": "ワークスペースの閲覧",
+		"mcp:propose": "編集の提案",
+		"mcp:edit": "下書きの保存",
+		"mcp:bulk": "一括変更",
+		"mcp:lifecycle": "公開状態の変更",
+		"mcp:assets": "素材",
+		"mcp:publish": "ワークスペースの公開",
+		"mcp:audit": "操作履歴",
 		read: "読み取り",
 		propose: "提案",
 		publish: "公開"
 	},
 	scopeDescriptions: {
+		"mcp:read": "許可された下書き、公開内容と履歴を閲覧します。",
+		"mcp:propose": "人が確認する変更案を作成します。",
+		"mcp:edit": "許可された下書きを直接作成、編集します。公開はしません。",
+		"mcp:bulk": "複数の変更を準備し、承認後に保存します。",
+		"mcp:lifecycle": "承認後にゴミ箱への移動、復元、公開状態の変更を行います。",
+		"mcp:assets": "許可された版を閲覧し、編集権限があれば非公開で仮保存します。",
+		"mcp:publish": "管理者の承認後に保留中のすべての変更をCMSに公開します。",
+		"mcp:audit": "最近のコンテンツ操作の概要を閲覧します。",
 		read: "公開済みのContentと、メンバーが見られる下書きを読み取ります",
 		propose: "人が確認するためのフィールド変更を提案します。メンバーが適用するまで何も保存されません",
 		publish: "メンバーが確認した変更を公開します"
@@ -1116,6 +1150,10 @@ ${errorSummary(errors, labels)}
 		project: props.project.name
 	})}</p>
 <p class="zc-teams-section__intro">${labels.consentResource}: <span class="zc-teams-mono">${props.resource}</span></p>
+${props.authoring && html`<p class="zc-teams-section__intro">${fill(labels.consentDestination ?? "{environment} · {host}", {
+		environment: props.authoring.environment,
+		host: props.authoring.returnHost
+	})}</p>`}
 <form class="zc-teams-form" method="post" action="${props.action}">
 <fieldset class="zc-teams-choices"${errors.length ? html` aria-describedby="consent-error" aria-invalid="true"` : null}>
 <legend class="zc-teams-field__label">${labels.consentChoose}</legend>
@@ -1869,6 +1907,7 @@ ${errorSummary([{ message: labels.settingsSignIn }], labels)}
 				project: view.project,
 				person: view.person,
 				resource: view.resource,
+				authoring: view.authoring,
 				scopes: view.scopes,
 				message: view.message ?? null
 			}, context)),
@@ -1891,6 +1930,141 @@ ${errorSummary([{ message: labels.settingsSignIn }], labels)}
 				}))
 			}, context))
 		}),
+		withReview(request, env, projectId, minimum, action) {
+			return withProjectMember(request, env, projectId, minimum, async ({ userId, sessionId, role }) => {
+				const proof = (binding) => JSON.stringify([
+					sessionId,
+					projectId,
+					binding
+				]);
+				return action({
+					actor: {
+						userId,
+						role,
+						projectId
+					},
+					sign: (binding) => hmacSign(env.AUTH_SECRET, "mcp-review", proof(binding)),
+					async decision(binding) {
+						if (request.method !== "POST" || request.headers.has("authorization")) return null;
+						const raw = await readCapped(request, 2048);
+						if (typeof raw !== "string") return null;
+						const form = new URLSearchParams(raw);
+						const decision = form.get("decision");
+						if (form.size !== 2 || decision !== "approve" && decision !== "reject" || !await hmacVerify(env.AUTH_SECRET, "mcp-review", proof(binding), form.get("csrf") ?? "")) return null;
+						return decision;
+					}
+				});
+			});
+		},
+		reviewPage(request, env, view) {
+			const ja = contextFor(request).locale === "ja";
+			if (view.state === "denied") {
+				const title = ja ? "確認の権限がありません" : "Review access denied";
+				return hostPage(request, env, {
+					title,
+					status: 403,
+					projectId: view.projectId,
+					href: view.href,
+					minRole: "member",
+					body: () => html`<section class="zc-teams-section"><h1 class="zc-teams-title" tabindex="-1" autofocus>${title}</h1>
+<p>${ja ? "この操作を確認するには、プロジェクトの管理者にお問い合わせください。" : "Contact the project administrator to request access."}</p></section>`
+				});
+			}
+			const publish = view.kind === "publish";
+			const title = publish ? ja ? "公開内容の確認" : "Review publication" : ja ? "下書きの変更を確認" : "Review draft changes";
+			const states = {
+				ready: "保存可能",
+				empty: "変更なし",
+				pending: "確認待ち",
+				expired: "期限切れ",
+				stale: "再確認が必要",
+				rejected: "拒否済み",
+				approved: "承認済み",
+				applying: "適用中",
+				succeeded: "完了",
+				failed: "失敗",
+				unknown: "結果不明",
+				"reconciliation-needed": "照合が必要"
+			};
+			const counts = {
+				added: "追加",
+				changed: "変更",
+				removed: "削除",
+				skipped: "スキップ",
+				blocked: "不可",
+				unchanged: "変更なし"
+			};
+			const en = {
+				pending: "Awaiting review",
+				stale: "Changes are out of date. Request a new plan.",
+				expired: "Review expired. Request a new plan.",
+				applying: "Applying changes",
+				unknown: "Outcome unknown. Check the receipt before retrying.",
+				"reconciliation-needed": "CMS updated. Check the workspace and audit receipt.",
+				succeeded: publish ? "Published to the CMS" : "Saved as drafts",
+				rejected: "Changes rejected",
+				approved: "Approved for one application",
+				failed: "Apply failed",
+				empty: "No changes"
+			};
+			const operations = {
+				"create-entry": "新規作成",
+				"set-fields": "項目の編集",
+				"clear-field": "項目のクリア",
+				reorder: "並べ替え",
+				"link-reference": "参照の設定",
+				"link-asset": "素材の設定",
+				"restore-revision": "版の復元",
+				trash: "ごみ箱へ移動",
+				"restore-from-trash": "ごみ箱から復元",
+				"unpublish-entry": "公開停止",
+				"republish-entry": "再公開",
+				supersede: "上書き"
+			};
+			function renderChange(value) {
+				const row = value;
+				const ref = row.entry ?? row;
+				if (!ref.recordId) return html`<details open><summary>${ja ? "公開の詳細" : "Publication details"}</summary><pre>${JSON.stringify(value, null, 2)}</pre></details>`;
+				function side(data, label) {
+					if (!data) return html`<div><strong>${label}</strong><p>—</p></div>`;
+					const fields = data;
+					const values = fields.values && typeof fields.values === "object" ? fields.values : fields;
+					return html`<div><strong>${label}</strong>
+${typeof fields.lifecycle === "string" && html`<p class="zc-teams-muted">${ja ? fields.lifecycle === "published" ? "公開中" : "下書き" : fields.lifecycle}</p>`}
+${Object.entries(values).map(([key, v]) => html`<p class="zc-teams-mono">${key}</p><pre>${typeof v === "string" && v.length ? v : JSON.stringify(v)}</pre>`)}</div>`;
+				}
+				return html`<article>
+<h2 class="zc-teams-section__title">${ref.modelId} / ${ref.recordId}</h2>
+<p class="zc-teams-muted">${ja ? counts[row.change ?? ""] ?? row.change : row.change} · ${ja ? operations[row.kind ?? ""] ?? "公開" : row.kind?.replaceAll("-", " ") ?? "Publish"}</p>
+<div class="zc-teams-review__sides">${side(row.before, ja ? "変更前" : "Before")}${side(row.after, ja ? "変更後" : "After")}</div>
+${row.paths?.length ? html`<p>${ja ? "影響するページ" : "Affected pages"} · ${row.paths.join(", ")}</p>` : null}
+</article>`;
+			}
+			return hostPage(request, env, {
+				title,
+				projectId: view.projectId,
+				href: view.href,
+				minRole: publish ? "admin" : "member",
+				body: () => html`<section class="zc-teams-section zc-teams-review">
+<h1 class="zc-teams-title" tabindex="-1" autofocus>${title}</h1>
+<p role="status" class="zc-teams-strong">${ja ? states[view.state] ?? view.state : en[view.state] ?? view.state}</p>
+<p>${view.client} · ${view.environment} → ${view.destination}</p>
+${view.state === "pending" && html`<p>${publish ? ja ? "他の下書きも含め、保留中のすべての変更をCMSに公開します。" : "This publishes all pending changes to the CMS, including other drafts." : ja ? "以下の変更を下書きに保存します。公開はしません。" : "These changes will be saved as drafts. The published site stays unchanged."}</p>`}
+<p>${Object.entries(view.counts).map(([name, count]) => (ja ? counts[name] ?? name : name) + " " + count).join(" · ")}</p>
+<details><summary>${ja ? "確認用ダイジェスト" : "Review digest"}</summary><code class="zc-teams-mono">${view.digest}</code></details>
+${view.total ? html`<p>${view.offset + 1}–${view.offset + view.rows.length} / ${view.total}</p>` : html`<p>${ja ? "変更なし" : "No changes"}</p>`}
+${view.rows.map(renderChange)}
+<nav class="zc-teams-actions">
+${view.offset > 0 && html`<a class="zc-button" href="${view.href}?offset=${view.offset - 25}">${ja ? "前へ" : "Previous"}</a>`}
+${view.offset + view.rows.length < view.total && html`<a class="zc-button" href="${view.href}?offset=${view.offset + 25}">${ja ? "次へ" : "Next"}</a>`}
+</nav>
+${view.state === "pending" && view.csrf && view.total > 0 && html`<form method="post" action="${view.href}" class="zc-teams-actions">
+<input type="hidden" name="csrf" value="${view.csrf}">
+<button class="zc-button zc-button--primary" name="decision" value="approve">${publish ? ja ? "全変更の公開を承認" : "Approve publication of all changes" : ja ? "下書きの保存を承認" : "Approve saving drafts"}</button>
+<button class="zc-button" name="decision" value="reject">${ja ? "拒否" : "Reject"}</button></form>`}
+</section>`
+			});
+		},
 		async fetch(request, env, executionContext) {
 			return await handle(request, env, executionContext) ?? refusalPage(contextFor(request), 404, null);
 		}

@@ -1,4 +1,33 @@
 import { JsonValue, ComponentPackManifest, JsonObject as JsonObject$1 } from '@zudo-composer/component-contract';
+import { z } from 'zod';
+
+/** Only reviewed host configuration supplies these values. No record or URL selects an import. */
+declare const ADMIN_PAGE_ICONS: readonly ["files", "folder", "layers", "list", "network", "image", "file-text", "house"];
+interface AdminPageConfig {
+    readonly id: string;
+    readonly label: string;
+    readonly icon: typeof ADMIN_PAGE_ICONS[number];
+    /** Absolute path under the editor origin. The entire subtree belongs to this page. */
+    readonly prefix: string;
+    /** Public package export, resolved from the host at build time. */
+    readonly module: string;
+    /** Every grant is required. */
+    readonly permissions: readonly string[];
+}
+
+interface AdminPageIdentity {
+    readonly projectId: string;
+    readonly actorId: string;
+    readonly grants: readonly string[];
+    readonly locale: string;
+}
+/** The host resolves a fresh session and an allowed operation for each request. */
+interface AdminPageService {
+    authorize(request: Request, pageId: string, operation: string | null): Promise<(AdminPageIdentity & {
+        /** Only the operation approved above, bound to this actor and project. */
+        execute?(input: unknown): Promise<unknown>;
+    }) | null>;
+}
 
 /** A persisted record id in its provider's namespace. */
 type RecordId = string;
@@ -1491,6 +1520,14 @@ interface AuthoringCommit {
 }
 type AuthoringSeed = Readonly<Record<string, readonly RecordEnvelope[]>>;
 interface HostedAuthoringStore {
+    /** Verify the exact schema and heads without running any initialization or seed logic. */
+    verifyExisting?(): Promise<void>;
+    /** Server-only. A private receipt is never accepted in a public domain commit body. */
+    commitReviewed?(change: AuthoringCommit, receipt: {
+        id: string;
+        digest: string;
+    }, recheck: () => Promise<void>): Promise<AuthoringHead>;
+    reviewedDigest?(id: string): Promise<string | null>;
     readonly domains: readonly string[];
     /** Creates the tables and writes `seed()` once, in one batch. A workspace that exists is never reseeded. */
     initialize(seed: () => Promise<AuthoringSeed> | AuthoringSeed): Promise<"created" | "existing">;
@@ -1654,6 +1691,270 @@ declare function contentRecordsFromHostedProvider(provider: HostedProvider): Pro
 /** The workspace's current models and Entries as one hosted provider, ready for `planComposerPublish`. */
 declare function hostedProviderFromContentRecords(records: readonly RecordEnvelope[], providerId: string): Promise<HostedProvider>;
 
+type McpRecovery = "correct_input" | "reread" | "reauthorize" | "stop";
+type McpToolEnvelope = {
+    ok: true;
+    data: unknown;
+} | {
+    ok: false;
+    error: {
+        code: string;
+        recovery: McpRecovery;
+        message: string;
+    };
+};
+interface McpToolDescriptor {
+    name: string;
+    description?: string;
+    inputSchema: Record<string, unknown>;
+    outputSchema?: Record<string, unknown>;
+    annotations?: {
+        readOnlyHint: boolean;
+        destructiveHint: boolean;
+        idempotentHint: boolean;
+        openWorldHint: boolean;
+    };
+    securitySchemes?: readonly {
+        type: "oauth2";
+        scopes: readonly string[];
+    }[];
+}
+/** One grant's tools. `list()` answers null when the grant is no longer usable. */
+interface McpToolSession {
+    list(): Promise<{
+        tools: McpToolDescriptor[];
+    } | null>;
+    call(name: string, args: unknown): Promise<McpToolEnvelope>;
+    close?(): void;
+}
+
+declare const detail: z.ZodObject<{
+    providerId: z.ZodString;
+    assetId: z.ZodString;
+    versionId: z.ZodString;
+    size: z.ZodInt;
+    mime: z.ZodEnum<{
+        "image/png": "image/png";
+        "image/jpeg": "image/jpeg";
+        "image/gif": "image/gif";
+        "image/webp": "image/webp";
+    }>;
+    folderId: z.ZodString;
+}, z.core.$strict>;
+interface AuthoringAssets {
+    list(source: string): Promise<readonly z.infer<typeof detail>[]>;
+    /** Return the decoded format only for a single complete image within the supplied pixel budget. */
+    decode?(bytes: Uint8Array, maxPixels: number): Promise<string>;
+    maxBytes: number;
+    /** Create-only private vault. Enforce expiration at access and remove abandoned bytes. */
+    stage?(input: {
+        id: string;
+        binding: string;
+        folderId: string;
+        bytes: Uint8Array;
+        mime: string;
+        expires: number;
+    }): Promise<void>;
+}
+interface OperationAudit {
+    list(target: Readonly<AuthoringTarget>): Promise<readonly {
+        operationId: string;
+        kind: "content" | "publish";
+        affected: number;
+        digest: string;
+        recorded: number;
+        state: "applying" | "succeeded" | "unknown" | "reconciliation-needed" | "failed";
+    }[]>;
+}
+
+type ReviewState = "pending" | "approved" | "rejected" | "ready" | "applying" | "succeeded" | "failed" | "unknown" | "reconciliation-needed";
+interface ReviewPlan {
+    id: string;
+    target: AuthoringTarget;
+    binding: string;
+    actor: string;
+    grantId: string;
+    clientId: string;
+    policy: string;
+    scopes: readonly AuthoringScope[];
+    kind: "content" | "publish";
+    source: string;
+    destination: string;
+    digest: string;
+    expires: number;
+    counts: Record<string, number>;
+    diff: unknown[];
+    candidate: unknown;
+    state: ReviewState;
+    reviewer?: string;
+    key?: string;
+    outcome?: string;
+    audit?: {
+        recorded: number;
+        actor: string;
+        reviewer: string | null;
+        scopes: readonly AuthoringScope[];
+        digest: string;
+        source: string;
+        affected: number;
+        state: ReviewState;
+        outcome: string | null;
+    };
+}
+interface LedgerRow {
+    version: string;
+    value: unknown;
+}
+interface AuthoringLedger {
+    read(id: string): Promise<LedgerRow | null>;
+    /** Create only when version is null. A claim reserves the key and changes state in the same compare-and-swap. */
+    write(id: string, version: string | null, value: unknown, expires: number, claim?: string): Promise<boolean>;
+}
+/** Operator provisioned on a separate private database. Never executed by opening a ledger. */
+declare const AUTHORING_LEDGER_SCHEMA = "CREATE TABLE composer_mcp_v1 (id TEXT PRIMARY KEY, version TEXT NOT NULL, value TEXT NOT NULL CHECK(json_valid(value)), expires INTEGER NOT NULL, claim TEXT UNIQUE)";
+declare function createD1AuthoringLedger(db: D1DatabaseLike): AuthoringLedger & OperationAudit;
+
+interface AuthoringPublisher extends HostedAuthoringPublishOptions {
+    destination: string;
+    providerId: string;
+    /** Idempotent by publisher digest. */
+    record(event: {
+        actorId: string;
+        digest: string;
+    }): Promise<void>;
+}
+
+declare const AUTHORING_SCOPES: readonly ["mcp:read", "mcp:propose", "mcp:edit", "mcp:bulk", "mcp:lifecycle", "mcp:assets", "mcp:publish", "mcp:audit"];
+type AuthoringScope = typeof AUTHORING_SCOPES[number];
+interface AuthoringTarget {
+    issuer: string;
+    resource: string;
+    projectId: string;
+    environment: string;
+    workspaceId: string;
+}
+interface AuthoringGrant extends AuthoringTarget {
+    kind: "app";
+    userId: string;
+    clientId: string;
+    grantId: string;
+    role: "member" | "admin";
+    /** Effective token scopes after verifying the registration, grant and live membership. */
+    scopes: readonly string[];
+}
+interface AuthoringAsset {
+    providerId: string;
+    assetId: string;
+    versionId: string;
+}
+interface AuthoringPolicy {
+    revision: string;
+    scopes: readonly AuthoringScope[];
+    model(id: string): boolean;
+    entry(ref: ContentEntryRef): boolean;
+    field(modelId: string, fieldId: string, action: "read" | "edit" | "propose", recordId?: string): boolean;
+    path(path: string): boolean;
+    folder?(folderId: string): boolean;
+    asset?(ref: AuthoringAsset): boolean;
+}
+interface AuthoringPublication {
+    release: string;
+    entries: readonly ContentEntryRecord[];
+    models: readonly ContentModelRecord[];
+    active: boolean;
+    integration: "cms-only" | "pending" | "verified-build" | "deployed" | "failed" | "unknown" | "reconciliation-needed";
+    lastVerifiedAt?: string;
+}
+interface AuthoringWorkspace {
+    workspaceId: string;
+    /** Existing storage only. Never call the editor's initialization or structure alignment here. */
+    snapshot(): Promise<RecordTransactionSnapshot>;
+    current(): Promise<string>;
+    commit?(change: AuthoringCommit, receipt: {
+        id: string;
+        digest: string;
+    }, recheck: () => Promise<void>): Promise<unknown>;
+    receipt?(id: string): Promise<string | null>;
+}
+interface AuthoringOptions extends Pick<HostedProviderRequest, "validateContentField" | "createLimits" | "sourceProject"> {
+    target: AuthoringTarget;
+    ledger?: AuthoringLedger;
+    publish?: AuthoringPublisher;
+    assets?: AuthoringAssets;
+    audit?: OperationAudit;
+    reviewOrigin?: string;
+    /** Recheck the human reviewer against current project membership and any owner-only policy. */
+    reviewerAllowed?(userId: string, plan: Readonly<ReviewPlan>): Promise<boolean>;
+    maxOperations?: number;
+    maxBytes?: number;
+    /** Hosts affirm placement and parent ownership against the full, validated candidate. */
+    validatePlacement?(models: readonly ContentModelRecord[], entries: readonly ContentEntryRecord[], affected: readonly ContentEntryRef[]): Promise<void>;
+    /** Resolve the request's app bearer afresh. Return null for expired, locked or revoked access. */
+    authorize(): Promise<AuthoringGrant | null>;
+    policy(grant: AuthoringGrant): Promise<AuthoringPolicy>;
+    workspace: AuthoringWorkspace;
+    /** Host returns activated records in workspace provider naming. */
+    published(): Promise<AuthoringPublication | null>;
+    routes?(perspective: "saved" | "published", source: string): Promise<readonly string[]>;
+    usage?(entry: ContentEntryRef, source: string): Promise<{
+        complete: boolean;
+        paths: readonly string[];
+    }>;
+    /** Sanitized diagnostic codes only. No renderer markup crosses MCP. */
+    preview?(path: string, source: string): Promise<{
+        source: string;
+        expiresAt: number;
+        issues: string[];
+    }>;
+}
+declare function existingAuthoringWorkspace(store: HostedAuthoringStore, workspaceId: string): AuthoringWorkspace;
+
+declare function createHostedAuthoringMcpSession(options: AuthoringOptions): McpToolSession;
+/** A host resolves the app token against the registered issuer for every check, including at commit. */
+declare function createHostedAuthoringMcpHandler(host: Omit<AuthoringOptions, "authorize"> & {
+    allowedOrigins: readonly string[];
+    resolve(request: Request): Promise<Awaited<ReturnType<AuthoringOptions["authorize"]>> | Response>;
+}): (request: Request) => Promise<Response>;
+
+interface Reviewer {
+    userId: string;
+    projectId: string;
+    role: "member" | "admin";
+}
+interface ReviewSession {
+    actor: Reviewer;
+    sign(binding: string): Promise<string>;
+    decision(binding: string): Promise<"approve" | "reject" | null>;
+}
+interface ReviewEnvironment {
+    AUTH_ORIGIN: string;
+}
+interface AuthoringReviewOptions<Env extends ReviewEnvironment = ReviewEnvironment> extends Omit<AuthoringOptions, "authorize"> {
+    console: {
+        withReview(request: Request, env: Env, projectId: string, minimum: "member" | "admin", action: (session: ReviewSession) => Promise<Response>): Promise<Response>;
+        reviewPage(request: Request, env: Env, view: {
+            projectId: string;
+            href: string;
+            kind: "content" | "publish";
+            state: string;
+            digest: string;
+            client: string;
+            environment: string;
+            destination: string;
+            counts: Record<string, number>;
+            offset: number;
+            total: number;
+            rows: unknown[];
+            csrf: string | null;
+        }): Promise<Response>;
+    };
+    /** Resolve the originating registration, grant, policy and active actor, independently of the reviewer session. */
+    current(plan: Readonly<ReviewPlan>): Promise<AuthoringGrant | null>;
+    /** Check that this human may inspect every proposed change and approve this destination. */
+    permits(actor: Reviewer, plan: Readonly<ReviewPlan>): Promise<boolean>;
+}
+declare function createHostedAuthoringReviewHandler<Env extends ReviewEnvironment>(options: AuthoringReviewOptions<Env>): (request: Request, env: Env) => Promise<Response | null>;
+
 type HostedAuthoringAction = "read" | "write" | "publish";
 interface HostedAuthoringPublishOptions {
     /** The hosted Content store, or a function that opens it when a publish request arrives. */
@@ -1670,6 +1971,11 @@ interface HostedAuthoringPublishOptions {
 }
 interface HostedAuthoringServerOptions {
     db: D1DatabaseLike;
+    /** The same declarations used for the editor build and a per-request host authority. */
+    adminPages?: {
+        pages: readonly AdminPageConfig[];
+        service: AdminPageService;
+    };
     /** Path prefix the routes answer under, for example `/projects/pinsel/api/authoring`. */
     basePath: string;
     /** Default: content, mapping, sitemap and assets. */
@@ -1720,5 +2026,5 @@ interface HostedAuthoringServer {
 declare const HOSTED_AUTHORING_DOMAINS: readonly string[];
 declare function createHostedAuthoringServer(options: HostedAuthoringServerOptions): HostedAuthoringServer;
 
-export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HOSTED_ASSET_HEADERS, HOSTED_AUTHORING_DOMAINS, HOSTED_PROVIDER_DOMAINS, HOSTED_PROVIDER_WRITES, HostedAssetStore, HostedAuthoringError, WORKSPACE_CONTENT_PROVIDER_ID, applyWorkspaceStructure, authoringRecordTransactions, contentRecordsFromHostedProvider, contentRecordsFromSeed, createD1HostedAuthoringStore, createHostedAuthoringServer, createHostedSitePages, handleHostedAssetRequest, hostedAssetAction, hostedAssetObjectKey, hostedPageRequest, hostedProviderAction, hostedProviderFromContentRecords, recordDigest };
-export type { AuthoringCommit, AuthoringHead, AuthoringSeed, HostedAssetStoreOptions, HostedAuthoringAction, HostedAuthoringPublishOptions, HostedAuthoringServer, HostedAuthoringServerOptions, HostedAuthoringStore, HostedPageIdentity, HostedPageRenderer, HostedPageRequest, HostedProviderDomain, HostedSitePages, HostedSitePagesOptions, HostedWorkspaceStructure, R2BucketLike, StructureOutcome };
+export { AUTHORING_LEDGER_SCHEMA, AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HOSTED_ASSET_HEADERS, HOSTED_AUTHORING_DOMAINS, HOSTED_PROVIDER_DOMAINS, HOSTED_PROVIDER_WRITES, HostedAssetStore, HostedAuthoringError, WORKSPACE_CONTENT_PROVIDER_ID, applyWorkspaceStructure, authoringRecordTransactions, contentRecordsFromHostedProvider, contentRecordsFromSeed, createD1AuthoringLedger, createD1HostedAuthoringStore, createHostedAuthoringMcpHandler, createHostedAuthoringMcpSession, createHostedAuthoringReviewHandler, createHostedAuthoringServer, createHostedSitePages, existingAuthoringWorkspace, handleHostedAssetRequest, hostedAssetAction, hostedAssetObjectKey, hostedPageRequest, hostedProviderAction, hostedProviderFromContentRecords, recordDigest };
+export type { AuthoringCommit, AuthoringGrant, AuthoringHead, AuthoringOptions, AuthoringReviewOptions, AuthoringSeed, HostedAssetStoreOptions, HostedAuthoringAction, HostedAuthoringPublishOptions, HostedAuthoringServer, HostedAuthoringServerOptions, HostedAuthoringStore, HostedPageIdentity, HostedPageRenderer, HostedPageRequest, HostedProviderDomain, HostedSitePages, HostedSitePagesOptions, HostedWorkspaceStructure, R2BucketLike, StructureOutcome };

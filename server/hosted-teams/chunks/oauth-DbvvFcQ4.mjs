@@ -1,8 +1,16 @@
 import { A as validAuthOrigin, B as sha256Bytes, C as PRIVATE_HEADERS, E as normalizeName, F as hmacSign, I as hmacVerify, L as pkceChallenge, M as validSecret, O as sameOrigin, R as randomHex, V as sha256Hex, _ as resolveIdentity, j as validProjectId, k as seeOther, w as emptyResponse, z as randomToken } from "./codes-Boee-MQe.mjs";
-import { S as grantableScopes, f as projectRole, n as parseClientRegistry, t as clientFor, y as APP_SCOPES } from "./registry-DaBvviP1.mjs";
+import { C as grantableScopes, b as LEGACY_SCOPES, f as projectRole, n as parseClientRegistry, t as clientFor, y as APP_SCOPES } from "./registry-BVmDnh_h.mjs";
 // src/hosted-teams/oauth-views.ts
 /** Shown next to each scope on the consent page and in Connected apps. */
 var OAUTH_SCOPE_DESCRIPTIONS = Object.freeze({
+	"mcp:read": "Read permitted saved and published values and history",
+	"mcp:propose": "Prepare changes for a person to review",
+	"mcp:edit": "Create and edit permitted drafts directly without publishing",
+	"mcp:bulk": "Stage multiple edits and save them after approval",
+	"mcp:lifecycle": "Trash, restore or change publication status after approval",
+	"mcp:assets": "Inspect permitted versions and stage private uploads with draft access",
+	"mcp:publish": "Publish all pending changes to the CMS after administrator approval",
+	"mcp:audit": "Read recent content operation summaries",
 	read: "Read published Content and the drafts members can see",
 	propose: "Propose field changes for a person to review; nothing is saved until a member applies it",
 	publish: "Publish changes a member has reviewed"
@@ -20,6 +28,7 @@ function renderConsentPage(view) {
 	const boxes = view.scopes.map(({ scope, description }) => `<p><label><input type="checkbox" name="scope" value="${escapeHtml(scope)}"> <strong>${escapeHtml(scope)}</strong>: ${escapeHtml(description)}</label></p>`).join("");
 	return documentOf("Connect an app", `<p>${escapeHtml(view.client.id)} asks to act as ${escapeHtml(view.person.name)} (${escapeHtml(view.person.email)}) in the project ${escapeHtml(view.project.name)} for up to 30 days. It renews its access on its own until then. You can revoke it at any time under Connected apps.</p>
 <p>Resource: <code>${escapeHtml(view.resource)}</code></p>
+${view.authoring ? `<p>Environment ${escapeHtml(view.authoring.environment)} · Return to ${escapeHtml(view.authoring.returnHost)}</p>` : ""}
 <form method="post" action="${escapeHtml(view.action)}">${feedback}<fieldset${view.message ? " aria-describedby=\"consent-feedback\"" : ""}><legend>Choose what to allow</legend>${boxes}</fieldset>
 <p><button type="submit" name="decision" value="allow">Allow selected</button> <button type="submit" name="decision" value="deny">Deny</button></p></form>`, view.stylesheet);
 }
@@ -156,7 +165,7 @@ async function readForm(request, unique) {
 	return unique && new Set(params.keys()).size !== [...params.keys()].length ? null : params;
 }
 /** RFC 8414 metadata for this installation. */
-function oauthAuthorizationServerMetadata(env) {
+function oauthAuthorizationServerMetadata(env, resources = []) {
 	const issuer = env.AUTH_ORIGIN;
 	return {
 		issuer,
@@ -169,7 +178,7 @@ function oauthAuthorizationServerMetadata(env) {
 		code_challenge_methods_supported: ["S256"],
 		token_endpoint_auth_methods_supported: ["none"],
 		revocation_endpoint_auth_methods_supported: ["none"],
-		scopes_supported: [...APP_SCOPES],
+		scopes_supported: [...LEGACY_SCOPES, ...APP_SCOPES.filter((s) => s.startsWith("mcp:") && resources.some((r) => r.scopes.includes(s)))],
 		authorization_response_iss_parameter_supported: true
 	};
 }
@@ -188,12 +197,17 @@ function bearerChallenge(env, resourcePath, error, scope) {
 }
 function createOAuthServer(options) {
 	const resources = Object.freeze(options.resources.map((resource) => Object.freeze({
+		authoringEnvironment: resource.authoringEnvironment,
 		path: resource.path,
 		projectId: resource.projectId,
 		scopes: Object.freeze(APP_SCOPES.filter((scope) => resource.scopes.includes(scope)))
 	})));
 	if (!resources.length || new Set(resources.map((resource) => resource.path)).size !== resources.length) throw new TypeError("OAuth resources must be a non-empty list of distinct paths.");
-	for (const [index, resource] of resources.entries()) if (!validPath(resource.path) || resource.path === "/" || !validProjectId(resource.projectId) || !resource.scopes.length || resource.scopes.length !== options.resources[index].scopes.length) throw new TypeError(`Invalid OAuth resource ${JSON.stringify(options.resources[index])}.`);
+	for (const [index, resource] of resources.entries()) {
+		const authoring = resource.authoringEnvironment !== void 0;
+		if (authoring && (!resource.authoringEnvironment?.trim() || resource.path === "/mcp") || resource.scopes.some((scope) => scope.startsWith("mcp:") !== authoring)) throw new TypeError("Use a separate named environment for authoring scopes.");
+		if (!validPath(resource.path) || resource.path === "/" || !validProjectId(resource.projectId) || !resource.scopes.length || resource.scopes.length !== options.resources[index].scopes.length) throw new TypeError(`Invalid OAuth resource ${JSON.stringify(options.resources[index])}.`);
+	}
 	const signInPath = options.signInPath ?? "/signin", connectionsPath = options.connectionsPath ?? "/account/connections";
 	if (!validPath(signInPath) || !validPath(connectionsPath) || options.stylesheet !== void 0 && !validPath(options.stylesheet)) throw new TypeError("OAuth page paths must be plain same-origin paths.");
 	const stylesheet = options.stylesheet;
@@ -231,10 +245,10 @@ function createOAuthServer(options) {
 		});
 		if (params.get("response_type") !== "code") return fail("unsupported_response_type");
 		if (params.get("code_challenge_method") !== "S256" || !/^[A-Za-z0-9_-]{43}$/.test(params.get("code_challenge") ?? "")) return fail("invalid_request");
-		const asked = (params.get("scope") ?? client.scopes.join(" ")).split(" ").filter((scope) => scope && scope !== "offline_access");
+		const asked = (params.get("scope") ?? (client.resource ? "mcp:read" : client.scopes.join(" "))).split(" ").filter((scope) => scope && scope !== "offline_access");
 		if (new Set(asked).size !== asked.length || !subset(asked, client.scopes)) return fail("invalid_scope");
 		const resource = resources.find((candidate) => env.AUTH_ORIGIN + candidate.path === params.get("resource") && candidate.projectId === client.project);
-		if (!resource) return fail("invalid_target");
+		if (!resource || client.resource && resource.path !== client.resource) return fail("invalid_target");
 		const offered = resource.scopes.filter((scope) => asked.includes(scope));
 		if (!offered.length) return fail("invalid_scope");
 		const identity = await resolveIdentity(request, env);
@@ -256,6 +270,10 @@ function createOAuthServer(options) {
 				email: identity.email
 			},
 			resource: env.AUTH_ORIGIN + resource.path,
+			...resource.authoringEnvironment ? { authoring: {
+				environment: resource.authoringEnvironment,
+				returnHost: new URL(redirectUri).host
+			} } : {},
 			scopes: grantable.map((scope) => ({
 				scope,
 				description: OAUTH_SCOPE_DESCRIPTIONS[scope]
@@ -303,7 +321,7 @@ function createOAuthServer(options) {
 				});
 				const resource = isResourceMetadata ? resources.find((candidate) => OAUTH_RESOURCE_METADATA_PATH + candidate.path === path) : null;
 				if (isResourceMetadata && !resource) return json(404, { error: "not_found" }, CORS);
-				const body = resource ? oauthProtectedResourceMetadata(env, resource) : oauthAuthorizationServerMetadata(env);
+				const body = resource ? oauthProtectedResourceMetadata(env, resource) : oauthAuthorizationServerMetadata(env, resources);
 				return new Response(request.method === "HEAD" ? null : JSON.stringify(body), {
 					status: 200,
 					headers: {
@@ -314,7 +332,7 @@ function createOAuthServer(options) {
 					}
 				});
 			}
-			if (path === "/oauth/token") return token(request, env);
+			if (path === "/oauth/token") return token(request, env, resources);
 			if (path === "/oauth/revoke") return revoke(request, env);
 			if (path === "/oauth/authorize") return authorize(request, env, url);
 			return connections(request, env);
@@ -385,7 +403,7 @@ function insertPair(db, grant, tokens, resource, grantExpires, issued) {
 	return ["access", "refresh"].map((kind) => db.prepare(`INSERT OR IGNORE INTO team_oauth_tokens(digest,grant_id,kind,family,scopes,resource,created,expires)
  SELECT ?1,?2,?3,?2,?4,?5,?6,?7 WHERE ${ACTIVE_GRANT("?2")}`).bind(kind === "access" ? tokens.accessDigest : tokens.refreshDigest, grant, kind, tokens.scopes, resource, issued, kind === "access" ? tokens.accessExpires : grantExpires));
 }
-async function token(request, env) {
+async function token(request, env, resources) {
 	if (request.method === "OPTIONS") return preflight("POST");
 	if (request.method !== "POST") return json(405, { error: "invalid_request" }, {
 		...CORS,
@@ -398,6 +416,11 @@ async function token(request, env) {
 	if (!validSecret(env.AUTH_SECRET) || !validAuthOrigin(env.AUTH_ORIGIN)) return tokenError("temporarily_unavailable", 503);
 	const clients = parseClientRegistry(env.APP_CLIENTS);
 	if (!clients) return tokenError("temporarily_unavailable", 503);
+	for (const client of clients) {
+		if (!client.resource) continue;
+		const current = resources.find((r) => r.path === client.resource && r.projectId === client.project);
+		client.scopes = client.scopes.filter((scope) => current?.scopes.includes(scope));
+	}
 	const grantType = params.get("grant_type");
 	if (grantType === "authorization_code") return exchangeCode(env, clients, params);
 	if (grantType === "refresh_token") return refresh(env, clients, params);
@@ -416,7 +439,7 @@ async function exchangeCode(env, clients, params) {
 	const client = clientFor(clients, clientId, redirectUri);
 	const at = now();
 	if (!grant || !client || client.id !== grant.client_id || row.redirect !== redirectUri || row.expires <= at || !grantClient(clients, grant) || !usableRole(grant.role, grant.scopes)) return tokenError("invalid_grant");
-	if (resource === null || resource !== row.resource) return tokenError("invalid_target");
+	if (resource === null || resource !== row.resource || client.resource && resource !== env.AUTH_ORIGIN + client.resource) return tokenError("invalid_target");
 	if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) || !await timingSafeEqual(await pkceChallenge(verifier), row.challenge)) return tokenError("invalid_grant");
 	const [consumed] = await db.batch([db.prepare("UPDATE team_oauth_codes SET consumed=?2 WHERE digest=?1 AND consumed IS NULL").bind(digest, at)]);
 	if (row.consumed !== null || changes(consumed) === 0) {
@@ -443,7 +466,8 @@ async function refresh(env, clients, params) {
 		await revokeGrant(db, grant.id, "refresh-reuse-revoked");
 		return tokenError("invalid_grant");
 	}
-	if (resource !== null && resource !== row.resource) return tokenError("invalid_target");
+	const bound = grantClient(clients, grant)?.resource;
+	if (bound && row.resource !== env.AUTH_ORIGIN + bound || resource !== null && resource !== row.resource) return tokenError("invalid_target");
 	const next = await pair(env, grant.id, parsed.turn + 1, grant.scopes, at, grant.expires);
 	const presentedDigest = await sha256Hex(presented);
 	if (row.rotated === null) {
@@ -551,7 +575,7 @@ async function resolveBearer(request, env, requirement) {
 	const clients = parseClientRegistry(env.APP_CLIENTS) ?? [];
 	if (!row || row.projectId !== requirement.projectId || row.resource !== env.AUTH_ORIGIN + requirement.resource) return refuse("invalid_token");
 	const client = clients.find((candidate) => candidate.id === row.clientId && candidate.project === row.projectId);
-	if (!client) return refuse("invalid_token");
+	if (!client || client.resource && (client.resource !== requirement.resource || new URL(request.url).origin !== env.AUTH_ORIGIN || new URL(request.url).pathname !== client.resource)) return refuse("invalid_token");
 	const role = row.role;
 	const markUsed = db.prepare("INSERT OR IGNORE INTO team_oauth_token_uses(digest,first_used) VALUES(?1,?2)").bind(digest, at);
 	const granted = scopeList(row.grantScopes);

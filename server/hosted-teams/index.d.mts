@@ -99,8 +99,7 @@ declare const TEAM_ROLES: readonly ["admin", "member", "revoked"];
 type TeamRole = (typeof TEAM_ROLES)[number];
 type ActiveRole = Exclude<TeamRole, "revoked">;
 type TeamCapability = "sign-in" | "read-content" | "prepare-changes" | "publish-changes" | "connect-apps" | "manage-team" | "manage-clients" | "project-settings" | "read-audit";
-/** OAuth app scopes; `propose` is the remote MCP propose profile. */
-declare const APP_SCOPES: readonly ["read", "propose", "publish"];
+declare const APP_SCOPES: readonly ["read", "propose", "publish", "mcp:read", "mcp:propose", "mcp:edit", "mcp:bulk", "mcp:lifecycle", "mcp:assets", "mcp:publish", "mcp:audit"];
 type AppScope = (typeof APP_SCOPES)[number];
 /** What each role may do in its project, and the most an app connected by that role may be granted. */
 declare const ROLE_CAPABILITIES: Readonly<Record<TeamRole, {
@@ -352,6 +351,7 @@ interface TeamsAppClient {
     project: string;
     redirect: string;
     scopes: AppScope[];
+    resource?: string;
 }
 declare function validClientRegistry(input: unknown): input is TeamsAppClient[];
 /** Parse APP_CLIENTS; absent means no clients. Returns null for malformed JSON or an invalid registry. */

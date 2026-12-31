@@ -1,5 +1,5 @@
-import { A as validAuthOrigin, M as validSecret, T as normalizeEmail, V as sha256Hex, w as emptyResponse } from "./codes-Boee-MQe.mjs";
-import { n as parseClientRegistry } from "./registry-DaBvviP1.mjs";
+import { E as roleSatisfies, f as projectRole, n as parseClientRegistry } from "./registry-BVmDnh_h.mjs";
+import { A as validAuthOrigin, M as validSecret, O as sameOrigin, T as normalizeEmail, V as sha256Hex, _ as resolveIdentity, j as validProjectId, w as emptyResponse } from "./codes-Boee-MQe.mjs";
 // src/hosted-teams/migrations.ts
 var active = (id) => `(EXISTS(SELECT 1 FROM team_project_members WHERE user_id=${id} AND role IN ('admin','member')) OR EXISTS(SELECT 1 FROM team_installation WHERE founder=${id}))`;
 var M0001 = {
@@ -369,6 +369,41 @@ async function applyTeamsCredentialMigrations(db, options = {}) {
 	if (options.down && await db.prepare("SELECT 1 FROM user LIMIT 1").first()) throw new TeamsMigrationError("Credential rollback requires an empty installation.");
 	return apply(db, credentialLedger, TEAMS_CREDENTIAL_MIGRATIONS, options);
 }
+// src/hosted-teams/guard.ts
+/**
+* Run `handler` only for an active member of `projectId` holding at least `minRole`, rechecked on every request.
+* - wrong origin, or an unsafe method without a matching Origin header: 403
+* - no valid session: 401
+* - not a member, revoked, or an unknown project: 404 (no hint that the project exists)
+* - a member below `minRole`: 403
+* All refusals are bodyless, private and no-store.
+*/
+async function withProjectMember(request, env, projectId, minRole, handler) {
+	if (!sameOrigin(request, env)) return emptyResponse(403);
+	const identity = await resolveIdentity(request, env);
+	if (!identity) return emptyResponse(401);
+	const role = validProjectId(projectId) ? await projectRole(env.DB, identity.userId, projectId) : null;
+	if (role === null || role === "revoked") return emptyResponse(404);
+	if (!roleSatisfies(role, minRole)) return emptyResponse(403);
+	return handler({
+		...identity,
+		projectId,
+		role
+	});
+}
+/**
+* An `authorize` callback for `createHostedContentService` bound to one project: every service call rechecks that the
+* actor id is still an active member with at least `minRole`. `refuse` builds the error the host's service expects,
+* typically `message => new HostedContentError("forbidden", message)` from `zudo-composer/hosted-content`.
+*/
+function projectMemberAuthorizer(env, projectId, options = {}) {
+	const minRole = options.minRole ?? "member";
+	const refuse = options.refuse ?? ((message) => Object.assign(new Error(message), { code: "forbidden" }));
+	return async (actor) => {
+		const role = typeof actor?.id === "string" ? await projectRole(env.DB, actor.id, projectId) : null;
+		if (role === null || !roleSatisfies(role, minRole)) throw refuse("The actor is not an active member of this project.");
+	};
+}
 // src/hosted-teams/readiness.ts
 /**
 * Whether the installation can serve sign-in: valid AUTH_ORIGIN, a signing secret of at least 32 characters, a MAIL
@@ -404,4 +439,4 @@ async function readinessResponse(request, env, options = {}) {
 	if (request.method !== "GET" && request.method !== "HEAD") return emptyResponse(405, { Allow: "GET, HEAD" });
 	return emptyResponse(await teamsReady(env, options) ? 204 : 503);
 }
-export { TEAMS_MIGRATIONS as a, TeamsMigrationError as c, readTeamsCredentialMigrationStatus as d, readTeamsMigrationStatus as f, TEAMS_LEDGER_TABLE as i, applyTeamsCredentialMigrations as l, teamsMigrationStatements as m, teamsReady as n, TEAMS_TABLES as o, teamsMigrationChecksum as p, TEAMS_CREDENTIAL_MIGRATIONS as r, TEAMS_TRIGGERS as s, readinessResponse as t, applyTeamsMigrations as u };
+export { TEAMS_CREDENTIAL_MIGRATIONS as a, TEAMS_TABLES as c, applyTeamsCredentialMigrations as d, applyTeamsMigrations as f, teamsMigrationStatements as g, teamsMigrationChecksum as h, withProjectMember as i, TEAMS_TRIGGERS as l, readTeamsMigrationStatus as m, teamsReady as n, TEAMS_LEDGER_TABLE as o, readTeamsCredentialMigrationStatus as p, projectMemberAuthorizer as r, TEAMS_MIGRATIONS as s, readinessResponse as t, TeamsMigrationError as u };
