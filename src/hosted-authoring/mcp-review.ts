@@ -2,7 +2,7 @@ import { access, fingerprint, type AuthoringGrant, type AuthoringOptions } from 
 import { capture } from "./mcp-workspace";
 import type { ReviewPlan } from "./mcp-ledger";
 import { publicationCurrent } from "./mcp-publish";
-import { planDigest } from "./mcp-changes";
+import { contentOutcome, planDigest } from "./mcp-changes";
 
 // Structural port keeps the authoring graph independent of the sign-in implementation.
 // The Teams console resolves the human and owns session-bound form authentication.
@@ -81,6 +81,8 @@ export function createHostedAuthoringReviewHandler<Env extends ReviewEnvironment
         }
         const offset = Number(url.searchParams.get("offset") ?? 0);
         if (!Number.isSafeInteger(offset) || offset < 0 || offset % 25 || (offset && offset >= plan.diff.length)) return emptyResponse(400);
+        const outcome = await contentOutcome({ auth, options: host }, plan);
+        state = outcome?.state ?? state;
         return options.console.reviewPage(request, env, { projectId: plan.target.projectId, href: url.pathname, kind: plan.kind,
           environment: plan.target.environment, destination: plan.destination, client: plan.clientId, state, digest: plan.digest,
           counts: plan.counts, offset, total: plan.diff.length, rows: plan.diff.slice(offset, offset + 25),

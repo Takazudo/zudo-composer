@@ -41,6 +41,21 @@ async function fixture(count = 0) {
   const apply = ({ operationId, digest }: Record<string, unknown>, idempotencyKey = "save") => call("content_apply", { operationId, digest, idempotencyKey });
   return { options, call, grant, db, privateDb, store, source, plan, apply, ledger };
 }
+async function signedInReview(f: Awaited<ReturnType<typeof fixture>>) {
+  const db = sqliteD1();
+  const env = { DB: db, MAIL: { fetch: async () => new Response(null) }, AUTH_ORIGIN: issuer, AUTH_SECRET: "unit-secret-0123456789abcdefghijklmnop" };
+  await applyTeamsMigrations(db);
+  const user = "a".repeat(32);
+  db.raw.exec(`INSERT INTO user VALUES('${user}','Reviewer','review@cms.test',1,NULL,datetime('now'),datetime('now'));
+    INSERT INTO team_installation(singleton,founder,project_creation) VALUES(1,'${user}','bootstrap-only');
+    INSERT INTO team_projects(id,name,created_by) VALUES('sample','Example','${user}')`);
+  const session = await prepareSession(env, { from: "user", where: "id=?", userColumn: "id", params: [user] });
+  await db.batch([session.statement]);
+  const cookie = session.cookie.split(";")[0]!;
+  const handler = createHostedAuthoringReviewHandler({ ...f.options, console: createTeamsConsole({ bootstrapProject: { id: "sample", name: "Example" } }),
+    current: () => f.options.authorize(), permits: async actor => actor.userId === user });
+  return { handler, env, cookie, user };
+}
 describe("private authoring operations", () => {
   it("commits an ordinary edit and its private receipt once even after a lost response", async () => {
     const f = await fixture();
@@ -83,6 +98,22 @@ describe("private authoring operations", () => {
     const claimed = await f.ledger.read(id);
     expect(claimed?.value).toMatchObject({ state: "applying" });
     expect(await f.options.workspace.receipt!(id)).toBe(committed ? plan.digest : null);
+    const { handler, env, cookie } = await signedInReview(f);
+    const getReview = () => handler(new Request(issuer + "/projects/sample/mcp/reviews/" + id, { headers: { cookie } }), env);
+    const workspace = await f.store.snapshot("content");
+    const assertStatus = async (expected: { state: string; outcome?: string }, label: string) => {
+      expect(await f.call("operation_get", { operationId: id })).toMatchObject(expected);
+      const response = await getReview();
+      expect(response?.status).toBe(200);
+      const html = await response!.text();
+      expect(html).toContain(label);
+      expect(html).not.toContain('name="decision"');
+      expect(await f.ledger.read(id)).toEqual(claimed);
+      expect(await f.store.snapshot("content")).toEqual(workspace);
+      expect(commit).toHaveBeenCalledTimes(committed ? 1 : 0);
+    };
+    const saved = { state: "succeeded", outcome: "saved" };
+    await assertStatus(committed ? saved : { state: "applying" }, committed ? "Saved as drafts" : "Applying changes");
     if (!committed) expect(await f.apply(plan)).toMatchObject({ state: "applying" });
     f.options.maxBytes = 1;
     const clock = vi.spyOn(Date, "now").mockReturnValue(Number(plan.expires) + 1);
@@ -95,6 +126,7 @@ describe("private authoring operations", () => {
       await expect(f.apply(plan)).rejects.toThrow("access_denied");
       f.options.authorize = async () => ({ ...f.grant, grantId: "other" });
       await expect(f.apply(plan)).rejects.toThrow("not_found");
+      expect((await getReview())?.status).toBe(403);
       f.options.authorize = async () => f.grant;
       await expect(f.apply(plan, "other")).rejects.toThrow("key_reuse");
       await expect(f.apply({ ...plan, digest: "0".repeat(64) })).rejects.toThrow("not_found");
@@ -104,9 +136,8 @@ describe("private authoring operations", () => {
       expect(await f.call("operation_get", { operationId: id })).toMatchObject(uncertain);
       receipt.mockResolvedValueOnce("different");
       expect(await f.call("operation_get", { operationId: id })).toMatchObject(uncertain);
-      const expected = committed ? { state: "succeeded", outcome: "saved" } : uncertain;
-      expect(await f.call("operation_get", { operationId: id })).toMatchObject(expected);
-      expect(await f.ledger.read(id)).toEqual(claimed);
+      const expected = committed ? saved : uncertain;
+      await assertStatus(expected, committed ? "Saved as drafts" : "Outcome unknown. Check the receipt before retrying.");
       const result = await f.apply(plan);
       expect(result).toMatchObject(expected);
       expect(await f.apply(plan)).toEqual(result);
@@ -149,18 +180,7 @@ describe("private authoring operations", () => {
     const plan = await f.call("content_plan", { source: f.source, selection: { kind: "proposal", proposalId: proposal.proposalId, digest: proposal.digest } });
     const { operationId, digest } = plan;
     const { reviewUrl } = await f.call("review_request", { operationId, digest });
-    const db = sqliteD1();
-    const env = { DB: db, MAIL: { fetch: async () => new Response(null) }, AUTH_ORIGIN: issuer, AUTH_SECRET: "unit-secret-0123456789abcdefghijklmnop" };
-    await applyTeamsMigrations(db);
-    const user = "a".repeat(32);
-    db.raw.exec(`INSERT INTO user VALUES('${user}','Reviewer','review@cms.test',1,NULL,datetime('now'),datetime('now'));
-      INSERT INTO team_installation(singleton,founder,project_creation) VALUES(1,'${user}','bootstrap-only');
-      INSERT INTO team_projects(id,name,created_by) VALUES('sample','Example','${user}')`);
-    const session = await prepareSession(env, { from: "user", where: "id=?", userColumn: "id", params: [user] });
-    await db.batch([session.statement]);
-    const cookie = session.cookie.split(";")[0]!;
-    const handler = createHostedAuthoringReviewHandler({ ...f.options, console: createTeamsConsole({ bootstrapProject: { id: "sample", name: "Example" } }),
-      current: async () => f.grant, permits: async actor => actor.userId === user });
+    const { handler, env, cookie, user } = await signedInReview(f);
     const get = await handler(new Request(String(reviewUrl), { headers: { cookie } }), env);
     expect(get?.status).toBe(200);
     const html = await get!.text();

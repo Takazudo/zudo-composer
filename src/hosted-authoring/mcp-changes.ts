@@ -96,7 +96,7 @@ export async function finish(context: ToolContext, plan: ReviewPlan, version: st
 }
 // A claimed operation is never submitted again. Its receipt can outlive the approval
 // deadline and the host's current batch size limits. Status reads leave the ledger alone.
-async function contentOutcome(context: ToolContext, plan: ReviewPlan) {
+export async function contentOutcome(context: Pick<ToolContext, "auth" | "options">, plan: Readonly<ReviewPlan>) {
   if (plan.kind !== "content" || !plan.key || (plan.state !== "applying" && plan.state !== "unknown")) return;
   requireMcp(context.auth.has("mcp:edit") && plan.destination === context.options.target.workspaceId);
   const receipt = await context.options.workspace.receipt?.(plan.id).catch(() => null);
