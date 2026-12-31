@@ -1,11 +1,22 @@
 import { getScope, signal, type Child } from "@takazudo/zfb/zudo-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, settle } from "../../../test/render";
+import { initializeHostedEditorLocale } from "../../editor-locale";
 import { SearchField } from "../../studio/rail";
 import { createFrameState, type FrameState } from "../frame-state";
 import { WorkspaceFrame } from "../workspace-frame";
 
 afterEach(() => { vi.unstubAllGlobals(); });
+
+it("keeps the hosted frame language separate from a second frame using the default", () => {
+  const labels = initializeHostedEditorLocale(document.implementation.createHTMLDocument().documentElement, "ja");
+  function Host(): Child {
+    const hosted = createFrameState(getScope(), labels);
+    const local = createFrameState(getScope());
+    return <p>{hosted.labels.retry} / {local.labels.retry}</p>;
+  }
+  expect(render(<Host />).container).toHaveTextContent("再試行 / Try again");
+});
 
 /** The rail over the page of a narrow window, with a search in it. */
 async function openDrawer(typed: string) {
