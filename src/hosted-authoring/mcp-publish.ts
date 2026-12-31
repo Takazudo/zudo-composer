@@ -59,6 +59,20 @@ async function prepare(context: ToolContext, source: string, storage: HostedStor
       if (group === promoted.source.providers[0] && row.lifecycle === "published") requireMcp(!diagnoseContentEntryCompleteness(model, row).length, "validation");
     }
   }
+  // The publisher's optional projection validator is separate from the editor's field policy.
+  // Validate every selected field in workspace naming, including unchanged and newly promoted values.
+  async function validatePublication() {
+    if (!context.options.validateContentField) return;
+    for (const row of promoted.source.providers[0]!.entries) {
+      if (row.lifecycle !== "published") continue;
+      const local = snapshot.saved.entries.find(e => e.id === row.id && e.modelId === row.modelId);
+      const model = snapshot.saved.models.find(m => m.id === row.modelId);
+      requireMcp(local && model, "stale_source");
+      const issues = await snapshot.store.validateEntryValues({ ...local, lifecycle: "published" }, model, undefined, "publish");
+      requireMcp(!issues.length, "validation");
+    }
+  }
+  await validatePublication();
   const promotions = await Promise.all(promoted.promoted.map(async id => {
     const entry = snapshot.saved.entries.find(row => row.id === id)!;
     return { id, modelId: entry.modelId, generation: entry.generation, digest: await fingerprint(contentEntryDigest(entry)) };
@@ -92,7 +106,7 @@ async function prepare(context: ToolContext, source: string, storage: HostedStor
   }
   diff.push({ models: plan.models, target: plan.target, next: plan.next });
   requireMcp(!/data:|<\/?[a-z][^>]*>|bearer\s|https?:\/\/[^/\s"]+@/i.test(JSON.stringify(diff)));
-  return { candidate: { plan, promotions }, diff, input: promoted.source, token: snapshot.original.mutationToken };
+  return { candidate: { plan, promotions }, diff, input: promoted.source, token: snapshot.original.mutationToken, validatePublication };
 }
 
 export async function publicationCurrent(context: ToolContext, plan: ReviewPlan) {
@@ -154,6 +168,7 @@ export const publishTools = [
     requireMcp(await fingerprint(prepared.candidate) === await fingerprint(plan.candidate) &&
       await fingerprint(prepared.diff) === await fingerprint(plan.diff), "stale_source");
     const claim = await claimPlan(context, plan, version, input.idempotencyKey);
+    let refusedByPolicy = false;
     const guarded: HostedStorage = {
       readHead: () => storage.readHead(),
       readReceipt: (actor, key) => storage.readReceipt(actor, key),
@@ -162,6 +177,8 @@ export const publishTools = [
       readRevision: id => storage.readRevision(id),
       listRevisions: (entry, page) => storage.listRevisions(entry, page),
       async commit(change) {
+        try { await prepared.validatePublication(); }
+        catch (error) { refusedByPolicy = true; throw error; }
         requireMcp(await context.options.workspace.current() === prepared.token, "stale_source");
         await recheckReview(context, plan);
         return storage.commit(change);
@@ -170,6 +187,7 @@ export const publishTools = [
     try {
       await applyComposerPublish(prepared.input, prepared.candidate.plan.digest, { ...publisher, storage: guarded, source: "hosted-authoring-mcp", actorId: plan.actor });
     } catch (error) {
+      if (refusedByPolicy) return finish(context, claim.plan, claim.version, "failed", "validation");
       if (error instanceof HostedContentError && error.code === "baseline-conflict")
         return finish(context, claim.plan, claim.version, "failed", "stale_source");
     }

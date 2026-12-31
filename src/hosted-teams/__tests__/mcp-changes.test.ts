@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { D1DatabaseLike } from "../../hosted-content/d1";
 import { createHostedContentConformanceSeed, createMemoryHostedStorage } from "../../hosted-content/testing";
 import { sqliteD1 } from "./sqlite-d1";
@@ -63,6 +63,70 @@ describe("private authoring operations", () => {
     expect(audit).toMatchObject({ items: [{ state: "succeeded", digest: plan.digest, affected: 1 }] });
     expect(JSON.stringify(audit)).not.toMatch(/editor|grant|A new title|reviewer/);
     expect(await f.ledger.list({ ...target, issuer: "https://other.test" })).toEqual([]);
+  });
+  it.each([false, true])("recovers only an exact receipt after claim interruption, batch committed = %s", async committed => {
+    const f = await fixture();
+    const plan = await f.plan();
+    const id = String(plan.operationId);
+    const commit = vi.fn(f.options.workspace.commit!);
+    f.options.workspace.commit = commit;
+    const write = f.ledger.write;
+    // Simulate termination after the claim or after the batch, before the final ledger update.
+    f.ledger.write = async (...args) => {
+      if (committed && (args[2] as { state: string }).state === "succeeded") throw new Error("interrupted");
+      const written = await write(...args);
+      if (!committed && written && args[4]) throw new Error("interrupted");
+      return written;
+    };
+    await expect(f.apply(plan)).rejects.toThrow("unsupported");
+    f.ledger.write = write;
+    const claimed = await f.ledger.read(id);
+    expect(claimed?.value).toMatchObject({ state: "applying" });
+    expect(await f.options.workspace.receipt!(id)).toBe(committed ? plan.digest : null);
+    if (!committed) expect(await f.apply(plan)).toMatchObject({ state: "applying" });
+    f.options.maxBytes = 1;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Number(plan.expires) + 1);
+    try {
+      const receipt = vi.fn(f.options.workspace.receipt!);
+      f.options.workspace.receipt = receipt;
+      f.options.authorize = async () => null;
+      await expect(f.apply(plan)).rejects.toThrow("access_denied");
+      f.options.authorize = async () => ({ ...f.grant, scopes: ["mcp:read"] });
+      await expect(f.apply(plan)).rejects.toThrow("access_denied");
+      f.options.authorize = async () => ({ ...f.grant, grantId: "other" });
+      await expect(f.apply(plan)).rejects.toThrow("not_found");
+      f.options.authorize = async () => f.grant;
+      await expect(f.apply(plan, "other")).rejects.toThrow("key_reuse");
+      await expect(f.apply({ ...plan, digest: "0".repeat(64) })).rejects.toThrow("not_found");
+      expect(receipt).not.toHaveBeenCalled();
+      const uncertain = { state: "unknown", outcome: "check_receipt" };
+      receipt.mockRejectedValueOnce(new Error("unavailable"));
+      expect(await f.call("operation_get", { operationId: id })).toMatchObject(uncertain);
+      receipt.mockResolvedValueOnce("different");
+      expect(await f.call("operation_get", { operationId: id })).toMatchObject(uncertain);
+      const expected = committed ? { state: "succeeded", outcome: "saved" } : uncertain;
+      expect(await f.call("operation_get", { operationId: id })).toMatchObject(expected);
+      expect(await f.ledger.read(id)).toEqual(claimed);
+      const result = await f.apply(plan);
+      expect(result).toMatchObject(expected);
+      expect(await f.apply(plan)).toEqual(result);
+      expect((await f.ledger.read(id))?.value).toMatchObject({ ...expected, expires: plan.expires });
+      expect(commit).toHaveBeenCalledTimes(committed ? 1 : 0);
+      expect((await f.store.head("content")).generation).toBe(committed ? 1 : 0);
+    } finally { clock.mockRestore(); }
+  });
+  it("keeps size and expiry gates on unclaimed operations", async () => {
+    const f = await fixture();
+    const plan = await f.plan();
+    f.options.maxBytes = 1;
+    await expect(f.apply(plan)).rejects.toThrow("too_large");
+    delete f.options.maxBytes;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Number(plan.expires));
+    try {
+      await expect(f.apply(plan)).rejects.toThrow("review_required");
+      expect((await f.ledger.read(String(plan.operationId)))?.value).not.toHaveProperty("key");
+      expect((await f.store.head("content")).generation).toBe(0);
+    } finally { clock.mockRestore(); }
   });
   it("refuses duplicate targets, a different grant, revoked membership and stale state with no domain write", async () => {
     const f = await fixture();
@@ -135,6 +199,43 @@ describe("private authoring operations", () => {
 });
 
 describe("independent publisher receipts", () => {
+  it("checks unchanged fields at plan and fresh apply without a separate projection validator", async () => {
+    const f = await fixture();
+    const published = createMemoryHostedStorage(createHostedContentConformanceSeed());
+    const before = published.dump();
+    f.options.publish = {
+      destination: "cms", providerId: "content", storage: published.storage, now: () => new Date().toISOString(), createId: () => crypto.randomUUID(),
+      digest: recordDigest, source: async read => ({ origin: { id: "demo", kind: "workspace", captureDigest: "test" },
+        gitSha: "1".repeat(40), definition: "definition-v1", providers: [await hostedProviderFromContentRecords(await read("content"), "content")] }),
+      async record() { throw new Error("lost after CMS commit"); },
+    };
+    let reject = true;
+    f.options.validateContentField = ({ purpose, field, value }) =>
+      reject && purpose === "publish" && field.key === "price" && value === 100 ? [{ code: "price", message: "Change the price." }] : [];
+    await f.apply(await f.plan());
+    f.grant.role = "admin";
+    const { source } = await f.call("guide");
+    await expect(f.call("publish_plan", { source })).rejects.toThrow("validation");
+    expect(published.dump()).toEqual(before);
+    reject = false;
+    const { operationId, digest } = await f.call("publish_plan", { source });
+    const row = (await f.ledger.read(String(operationId)))!;
+    const value = row.value as { expires: number };
+    await f.ledger.write(String(operationId), row.version, { ...value, state: "approved", reviewer: "owner" }, value.expires);
+    const apply = () => f.call("publish_apply", { operationId, digest, idempotencyKey: "publish-price" });
+    reject = true;
+    await expect(apply()).rejects.toThrow("validation");
+    expect(published.dump()).toEqual(before);
+    expect((await f.ledger.read(String(operationId)))?.value).toMatchObject({ state: "approved" });
+    reject = false;
+    expect(await apply()).toMatchObject({ state: "reconciliation-needed" });
+    const once = published.dump();
+    expect(once.receipts).toHaveLength(1);
+    reject = true;
+    f.options.publish.record = async () => {};
+    expect(await apply()).toMatchObject({ state: "succeeded", outcome: "applied-to-CMS" });
+    expect(published.dump()).toEqual(once);
+  });
   it.each([false, true])("recovers an interrupted lifecycle update without republishing, concurrent edit = %s", async concurrent => {
     const f = await fixture();
     const published = createMemoryHostedStorage(createHostedContentConformanceSeed());

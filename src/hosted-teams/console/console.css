@@ -514,7 +514,7 @@
   margin: 0;
   font: inherit;
 }
-.zc-teams-review .zc-button {
+:where(.zc-teams-review) .zc-button {
   height: auto;
   min-height: var(--control-h);
   white-space: normal;

@@ -94,18 +94,27 @@ export async function finish(context: ToolContext, plan: ReviewPlan, version: st
   if (!await context.options.ledger!.write(plan.id, version, result, plan.expires)) return describePlan((await loadPlan(context, plan.id)).plan, {});
   return describePlan(result, {});
 }
+// A claimed operation is never submitted again. Its receipt can outlive the approval
+// deadline and the host's current batch size limits. Status reads leave the ledger alone.
+async function contentOutcome(context: ToolContext, plan: ReviewPlan) {
+  if (plan.kind !== "content" || !plan.key || (plan.state !== "applying" && plan.state !== "unknown")) return;
+  requireMcp(context.auth.has("mcp:edit") && plan.destination === context.options.target.workspaceId);
+  const receipt = await context.options.workspace.receipt?.(plan.id).catch(() => null);
+  if (receipt === plan.digest) return { state: "succeeded", outcome: "saved" } as const;
+  if (plan.state === "applying" && (receipt != null || plan.expires <= Date.now())) return { state: "unknown", outcome: "check_receipt" } as const;
+}
 async function applyContent(input: z.infer<typeof applySchema>, context: ToolContext) {
   const { options } = context;
   const { plan, version } = await loadPlan(context, input.operationId, input.digest);
   requireMcp(plan.kind === "content");
-  const { ops, forceReview } = plan.candidate as { ops: Operation[]; forceReview: boolean };
-  limits(context, ops);
   if (plan.key) {
     requireMcp(plan.key === await fingerprint([plan.target, plan.actor, input.idempotencyKey]), "key_reuse");
-    if (["applying", "unknown"].includes(plan.state) && await options.workspace.receipt!(plan.id) === plan.digest)
-      return finish(context, plan, version, "succeeded", "saved");
-    return describePlan(plan, {});
+    const result = await contentOutcome(context, plan);
+    if (!result) return describePlan(plan, {});
+    await context.recheck();
+    return finish(context, plan, version, result.state, result.outcome);
   }
+  const { ops, forceReview } = plan.candidate as { ops: Operation[]; forceReview: boolean };
   const snapshot = await context.read(plan.source);
   const prepared = await prepareContent(context, snapshot, ops, forceReview);
   requireMcp(await fingerprint(prepared.diff) === await fingerprint(plan.diff), "stale_source");
@@ -189,8 +198,10 @@ export const changeTools = [
   }, { enabled: writer, writes: true, scopes: ["mcp:edit"] }),
   tool("content_apply", "Save the exact validated plan once. Never publishes.", applySchema, applyContent,
     { enabled: writer, writes: true, scopes: ["mcp:edit"], destructive: true, idempotent: true }),
-  tool("operation_get", "Read a private operation status and one page of its exact diff.", z.strictObject({ operationId: uuid, ...paging }), async (input, context) =>
-    describePlan((await loadPlan(context, input.operationId)).plan, input), { enabled, anyScope: ["mcp:edit", "mcp:publish"] }),
+  tool("operation_get", "Read a private operation status and one page of its exact diff.", z.strictObject({ operationId: uuid, ...paging }), async (input, context) => {
+    const { plan } = await loadPlan(context, input.operationId);
+    return describePlan({ ...plan, ...await contentOutcome(context, plan) }, input);
+  }, { enabled, anyScope: ["mcp:edit", "mcp:publish"] }),
   tool("review_request", "Return a private link. Only the signed-in reviewer can approve.", z.strictObject(planId), async (input, context) => {
     const { plan } = await loadPlan(context, input.operationId, input.digest);
     requireMcp(plan.state === "pending" && plan.expires > Date.now(), "expired");
