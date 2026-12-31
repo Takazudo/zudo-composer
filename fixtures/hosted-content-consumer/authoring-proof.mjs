@@ -14,39 +14,42 @@ import { Miniflare } from "miniflare";
 import { WORKSPACE_CONTENT_PROVIDER_ID, AUTHORING_LEDGER_SCHEMA } from "zudo-composer/hosted-authoring/server";
 
 const WORKER = `
-import { createHostedAuthoringMcpHandler, createD1HostedAuthoringStore, existingAuthoringWorkspace, createD1AuthoringLedger, createHostedAuthoringServer, contentRecordsFromHostedProvider, hostedProviderFromContentRecords } from "zudo-composer/hosted-authoring/server";
+import { WORKSPACE_CONTENT_PROVIDER_ID, createHostedAuthoringMcpHandler, createD1HostedAuthoringStore, existingAuthoringWorkspace, createD1AuthoringLedger, createHostedAuthoringServer, contentRecordsFromHostedProvider, hostedProviderFromContentRecords } from "zudo-composer/hosted-authoring/server";
 import { HostedContentError } from "zudo-composer/hosted-content";
 import { createD1HostedStorage, initializeD1Database } from "zudo-composer/hosted-content/d1";
 import { createHostedContentConformanceSeed } from "zudo-composer/hosted-content/testing";
 const hex = bytes => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
 const digest = async value => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
 let seeds = 0;
+const validateContentField = ({ field, value }) => field.key === "title" && value === "TODO" ? [{ code: "todo", message: "Write the title." }] : [];
 export default { async fetch(request, env) {
+  const storage = createD1HostedStorage(env.CONTENT_DB);
+  async function readPublished() {
+    const { version, baselineProviders: [provider] } = await storage.readHead();
+    // Translate the fixture's model targets and entry references without seeding or writing either store.
+    const { models, entries } = JSON.parse(JSON.stringify(provider, (key, value) =>
+      key === "providerId" && value === provider.providerId ? WORKSPACE_CONTENT_PROVIDER_ID : value));
+    return { models, entries, release: version, active: true, integration: "cms-only" };
+  }
   if (new URL(request.url).pathname === "/mcp/authoring") {
     const issuer = "http://127.0.0.1";
     const target = { issuer, resource: issuer + "/mcp/authoring", projectId: "proof", workspaceId: "proof-workspace", environment: "fixture" };
     const workspace = existingAuthoringWorkspace(createD1HostedAuthoringStore(env.AUTHORING_DB, { domains: ["content"] }), target.workspaceId);
     const scopes = ["mcp:read", "mcp:edit"];
     return createHostedAuthoringMcpHandler({
-      target, allowedOrigins: [], workspace, ledger: createD1AuthoringLedger(env.LEDGER),
+      target, allowedOrigins: [], workspace, ledger: createD1AuthoringLedger(env.LEDGER), validateContentField, published: readPublished,
       async resolve(req) {
         return req.headers.get("authorization") === "Bearer synthetic" ?
           { ...target, userId: "editor", role: "member", kind: "app", grantId: "fixture", clientId: "public", scopes } : null;
       },
       async policy() { return { scopes, revision: "1", model: () => true, entry: () => true, field: () => true, path: () => false }; },
-      async published() {
-        const head = await createD1HostedStorage(env.CONTENT_DB).readHead();
-        return { ...head.baselineProviders[0], release: head.version, active: true, integration: "cms-only" };
-      },
     })(request);
   }
   await initializeD1Database(env.CONTENT_DB, createHostedContentConformanceSeed()).catch(error => { if (!/already|current/i.test(String(error?.message))) throw error; });
-  const storage = createD1HostedStorage(env.CONTENT_DB);
   const published = async () => (await storage.readHead()).baselineProviders[0];
   const server = createHostedAuthoringServer({
     db: env.AUTHORING_DB, bucket: env.ASSETS, basePath: "/projects/proof/api/authoring",
-    providers: { workspaceId: "proof-workspace", async readPublished() { const { version, baselineProviders: [{ entries }] } = await storage.readHead(); return { release: version, entries }; },
-      validateContentField: ({ field, value }) => field.key === "title" && value === "TODO" ? [{ code: "todo", message: "Write the title." }] : [] },
+    providers: { workspaceId: "proof-workspace", readPublished, validateContentField },
     async seed() { seeds++; return { content: await contentRecordsFromHostedProvider(await published()) }; },
     async authorize(request, action) {
       const actor = request.headers.get("x-proof-actor");
@@ -195,15 +198,24 @@ try {
   const selected = { modelId: "lesson", recordId: "lesson-entry", source: mcpRevision, perspective: "saved" };
   const savedEntry = (await mcp("entry_get", selected)).data;
   check("MCP reads the editor's saved record after restart", savedEntry.values.title === "Provider title");
-  const intent = await mcp("content_plan", { source: mcpRevision, selection: { kind: "operations", operations: [{
-    kind: "set-fields", modelId: selected.modelId, recordId: selected.recordId, generation: savedEntry.generation, values: { title: "Private draft" },
+  const publishedEntry = (await mcp("entry_get", { ...selected, perspective: "published" })).data;
+  check("published and saved references use the same workspace identity", publishedEntry.values.faqs?.[0]?.providerId === WORKSPACE_CONTENT_PROVIDER_ID &&
+    publishedEntry.values.faqs[0].recordId === "faq-initial" && savedEntry.values.faqs[0].providerId === WORKSPACE_CONTENT_PROVIDER_ID);
+  const planTitle = title => mcp("content_plan", { source: mcpRevision, selection: { kind: "operations", operations: [{
+    kind: "set-fields", modelId: selected.modelId, recordId: selected.recordId, generation: savedEntry.generation, values: { title },
   }] } });
+  check("MCP refuses the same title the editor rejected", (await planTitle("TODO")).ok === false);
+  const intent = await planTitle("Private draft");
   const apply = { operationId: intent.data.operationId, digest: intent.data.digest, idempotencyKey: "fixture-save" };
   const receipt = await mcp("content_apply", apply);
   check("the editor reads the MCP draft through its own Content provider", receipt.data.outcome === "saved" &&
     (await (await provider("content", "editorial-read", { entry: ref, perspective: "working" })).json()).result.value.values.title === "Private draft");
   check("replay returns the same receipt", JSON.stringify(await mcp("content_apply", apply)) === JSON.stringify(receipt));
   check("the prior source is stale", (await mcp("entry_get", selected)).error.code === "stale_source");
+  const freshSource = (await mcp("guide")).data.source;
+  const stillPublished = (await mcp("entry_get", { ...selected, source: freshSource, perspective: "published" })).data;
+  assert.deepEqual(stillPublished, { ...publishedEntry, source: freshSource });
+  check("MCP draft changes leave the published lesson intact", stillPublished.values.title === "Provider title");
   check("private receipts cannot be read through domain routes", (await call(BASE + "/domains/_mcp")).status === 404);
   check("no request left the machine", blocked.length === 0);
 } finally { await worker.dispose(); }

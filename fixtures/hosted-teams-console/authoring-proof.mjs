@@ -13,14 +13,17 @@ import { createTeamsConsole } from "zudo-composer/hosted-teams/console";
 import { createOAuthServer } from "zudo-composer/hosted-teams/oauth";
 import { createHostedContentConformanceSeed } from "zudo-composer/hosted-content/testing";
 import {
-  AUTHORING_LEDGER_SCHEMA, AUTHORING_SCOPES, contentRecordsFromHostedProvider, createD1AuthoringLedger,
+  AUTHORING_LEDGER_SCHEMA, contentRecordsFromHostedProvider, createD1AuthoringLedger,
   createD1HostedAuthoringStore, createHostedAuthoringMcpSession, createHostedAuthoringReviewHandler, existingAuthoringWorkspace,
 } from "zudo-composer/hosted-authoring/server";
 
 const issuer = "https://cms.test", projectId = "sample";
 const target = { issuer, projectId, workspaceId: "editor", environment: "Staging", resource: issuer + "/mcp/authoring" };
 const bootstrapProject = { id: projectId, name: "Workshop" };
-const client = { id: "demo-author", project: projectId, redirect: "https://client.example.test/oauth/callback", resource: "/mcp/authoring", scopes: AUTHORING_SCOPES };
+// Pin the expected consent choices independently of the package's role table.
+const memberScopes = ["mcp:read", "mcp:propose", "mcp:edit", "mcp:bulk", "mcp:lifecycle", "mcp:assets"];
+const adminScopes = [...memberScopes, "mcp:publish", "mcp:audit"];
+const client = { id: "demo-author", project: projectId, redirect: "https://client.example.test/oauth/callback", resource: "/mcp/authoring", scopes: adminScopes };
 const dir = resolve(process.argv[2] ?? ".artifacts/hosted-authoring-review");
 const stylesheet = await readFile(new URL(import.meta.resolve("zudo-composer/hosted-teams/console.css")), "utf8");
 await mkdir(dir, { recursive: true });
@@ -54,9 +57,9 @@ try {
   const provider = createHostedContentConformanceSeed().baselineProviders[0];
   for (let i = 0; i < 194; i++) provider.entries.push({ ...provider.entries[1], id: "faq-" + i });
   await store.initialize(async () => ({ content: await contentRecordsFromHostedProvider(provider) }));
-  const grant = { ...target, kind: "app", userId: member.user, clientId: client.id, grantId: "synthetic", role: "member", scopes: AUTHORING_SCOPES };
+  const grant = { ...target, kind: "app", userId: member.user, clientId: client.id, grantId: "synthetic", role: "member", scopes: memberScopes };
   const options = { target, ledger, reviewOrigin: issuer, reviewerAllowed: async id => id === owner.user, workspace: existingAuthoringWorkspace(store, "editor"), authorize: async () => grant,
-    policy: async () => ({ revision: "v1", scopes: AUTHORING_SCOPES, model: () => true, entry: () => true, field: () => true, path: () => true }),
+    policy: async () => ({ revision: "v1", scopes: adminScopes, model: () => true, entry: () => true, field: () => true, path: () => true }),
     published: async () => null, usage: async () => ({ complete: true, paths: [] }) };
   const mcp = createHostedAuthoringMcpSession(options);
   const source = (await mcp.call("composer_guide", {})).data.source;
@@ -104,11 +107,12 @@ try {
     const consent = "/oauth/authorize?" + new URLSearchParams({ redirect_uri: client.redirect, client_id: client.id, response_type: "code",
       resource: target.resource, state: "proof", code_challenge_method: "S256", code_challenge: "a".repeat(43) });
     await inspect("read-only", consent);
-    assert.equal(await page.locator('[name="scope"]').count(), 1);
+    const offeredScopes = () => page.locator('[name="scope"]').evaluateAll(inputs => inputs.map(input => input.value));
+    assert.deepEqual(await offeredScopes(), ["mcp:read"]);
     for (const who of [member, owner]) {
       identity = who;
       await inspect(who === owner ? "admin" : "member", consent + "&scope=" + encodeURIComponent(client.scopes.join(" ")));
-      assert.equal(await page.locator('[name="scope"]').count(), who === owner ? 8 : 6);
+      assert.deepEqual(await offeredScopes(), who === owner ? adminScopes : memberScopes);
       const box = page.locator('[name="scope"]').first();
       await box.focus();
       await page.keyboard.press("Space");
