@@ -371,13 +371,20 @@ describe("real bounded package/install and negative mechanics", () => {
   it("cannot replace a missing local tarball with manager lock records", async () => {
     const fixture = await offlineFixture();
     const { workspace } = fixture;
-    const missing = Object.fromEntries(FIRST_PARTY.map((name) => [name, `file:${join(workspace, "missing.tgz")}`]));
+    const archive = join(workspace, "missing.tgz");
+    const missing = Object.fromEntries(FIRST_PARTY.map((name) => [name, `file:${archive}`]));
     const { host, env } = await offlineHost(fixture, missing);
     const failure = await run(pnpm, ["install", "--offline", "--no-frozen-lockfile"], host, { env })
       .then(() => { throw new Error("Installed without local tarballs"); },
-        (error: { stdout: string; stderr: string }) => [error.stdout, error.stderr].join("\n"));
-    expect(failure).toContain("missing.tgz");
-    expect(failure).toMatch(/ENOENT|no such file|not found/iu);
+        (error: import("node:child_process").ExecException & { timedOut?: boolean }) => error);
+    expect(typeof failure.code === "number" && Number.isInteger(failure.code)).toBe(true);
+    expect(failure.code).not.toBe(0);
+    expect(failure.signal).toBeNull();
+    expect(failure.killed).toBe(false);
+    expect(failure.timedOut ?? false).toBe(false);
+    const output = [failure.stdout, failure.stderr].join("\n");
+    expect(output).toContain(`Could not install from "${archive}" as it does not exist.`);
+    expect(output).toContain(`Failed to resolve zudo-composer@file:${archive}`);
   });
 
   it("resolves public ESM entries and the transitive import-only contract from exact offline tarballs", async () => {
