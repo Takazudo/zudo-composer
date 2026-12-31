@@ -449,16 +449,26 @@ describe("real bounded package/install and negative mechanics", () => {
   });
 
   it("repackages a broken files allowlist and fails an actual runtime import from that tarball", async () => {
-    const workspace = await temporary();
+    const { workspace, manager, cache, env } = await offlineFixture();
     const source = join(workspace, "tool");
-    await put(source, "package.json", JSON.stringify({ name: "zudo-composer", version: "1.0.0", packageManager, engines: { pnpm: packageManager.split("@")[1]!.split("+")[0] }, files: ["plugins"] }));
+    const engines = { pnpm: packageManager.split("@")[1]!.split("+")[0]! };
+    await put(source, "pnpm-workspace.yaml", "packages: []\noffline: true\n");
+    await put(source, "pnpm-lock.yaml", manager);
+    await put(source, "package.json", JSON.stringify({ name: "zudo-composer", version: "1.0.0", packageManager, engines, files: ["plugins"] }));
     await put(source, MISSING_RUNTIME, "export const root = true;");
     await put(source, "plugins/entry.mjs", "import './roots.mjs';");
-    const good = await packPackage(source, join(workspace, "tarballs"));
-    const broken = await packMissingRuntime(good, workspace);
+    const good = await packPackage(source, join(workspace, "tarballs"), env);
+    expect(await readFile(join(source, "pnpm-lock.yaml"), "utf8")).toBe(manager);
+    expect((await tree(cache)).filter((path) => /(^|\/)metadata(-|\/|$)/u.test(path))).toEqual([]);
+    const originalIntegrity = await archiveIntegrity(good);
+    const broken = await packMissingRuntime(good, workspace, { packageManager, manager, env });
+    expect((await tree(cache)).filter((path) => /(^|\/)metadata(-|\/|$)/u.test(path))).toEqual([]);
+    expect(await archiveIntegrity(good)).toBe(originalIntegrity);
+    expect(await archiveIntegrity(broken)).not.toBe(originalIntegrity);
     const installed = join(workspace, "installed");
     await mkdir(installed);
     await run("tar", ["-xzf", broken.slice(5), "-C", installed], workspace);
+    expect(JSON.parse(await readFile(join(installed, "package/package.json"), "utf8")).engines).toEqual(engines);
     await expect(run(process.execPath, [join(installed, "package/plugins/entry.mjs")], installed)).rejects.toThrow("roots.mjs");
     expect(await readFile(join(source, MISSING_RUNTIME), "utf8")).toBe("export const root = true;");
   });
