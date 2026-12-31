@@ -3,7 +3,7 @@
 // The single-UI-runtime boundary. The tool, its owned packs, the demo hosts and
 // the tool-owned fixtures run on zudo-react from `@takazudo/zfb`; nothing may
 // bring Preact back, and the tool's runtime graph may resolve exactly one
-// `@takazudo/zfb` — the version the tool peers on. The `doc` member is a
+// `@takazudo/zfb` — the exact development pin. The `doc` member is a
 // separate documentation graph on its own ZFB release and is not part of it.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -63,10 +63,10 @@ function packageNameOf(key) {
  * Preact packages anywhere in the lockfile, and the `@takazudo/zfb` versions
  * reachable from the tool's importers.
  * @param {string} lockText
- * @param {{ peerVersion: string, separateImporters?: readonly string[] }} options
+ * @param {{ runtimeVersion: string, separateImporters?: readonly string[] }} options
  * @returns {string[]}
  */
-export function lockRuntimeViolations(lockText, { peerVersion, separateImporters = SEPARATE_GRAPH_IMPORTERS }) {
+export function lockRuntimeViolations(lockText, { runtimeVersion, separateImporters = SEPARATE_GRAPH_IMPORTERS }) {
   const lock = /** @type {{ importers?: Record<string, any>, packages?: Record<string, unknown>, snapshots?: Record<string, any> }} */ (parsePnpmLockfile(lockText));
   const violations = [];
   for (const key of [...Object.keys(lock.packages ?? {}), ...Object.keys(lock.snapshots ?? {})]) {
@@ -103,7 +103,7 @@ export function lockRuntimeViolations(lockText, { peerVersion, separateImporters
   }
   if (versions.size === 0) violations.push(`the tool's runtime graph resolves no ${RUNTIME_PACKAGE}`);
   for (const version of [...versions].sort()) {
-    if (version !== peerVersion) violations.push(`the tool's runtime graph resolves ${RUNTIME_PACKAGE}@${version}; only the peer ${peerVersion} is allowed`);
+    if (version !== runtimeVersion) violations.push(`the tool's runtime graph resolves ${RUNTIME_PACKAGE}@${version}; only the development pin ${runtimeVersion} is allowed`);
   }
   return violations;
 }
@@ -132,10 +132,19 @@ function sourceFiles(directory) {
 export function checkRepository(root) {
   const read = (/** @type {string} */ path) => readFileSync(join(root, path), "utf8");
   const manifest = JSON.parse(read("package.json"));
-  const peerVersion = manifest.peerDependencies?.[RUNTIME_PACKAGE];
+  const peer = manifest.peerDependencies?.[RUNTIME_PACKAGE];
+  const runtimeVersion = manifest.devDependencies?.[RUNTIME_PACKAGE];
   /** @type {string[]} */
   const violations = [];
-  if (typeof peerVersion !== "string") violations.push(`package.json must peer on ${RUNTIME_PACKAGE}`);
+  // Supporting multiple host versions must never allow two runtimes in one graph.
+  const exact = /^\d+\.\d+\.\d+$/;
+  const supported = typeof peer === "string" ? peer.split(" || ") : [];
+  if (!supported.length || !supported.every(version => exact.test(version))) {
+    violations.push(`package.json must list exact ${RUNTIME_PACKAGE} peer versions`);
+  }
+  if (typeof runtimeVersion !== "string" || !exact.test(runtimeVersion) || !supported.includes(runtimeVersion)) {
+    violations.push(`package.json must pin one supported ${RUNTIME_PACKAGE} development version`);
+  }
 
   const sourceRoots = ["src", "server", "plugins", "bin", "packages", "fixtures"];
   for (const styleguide of readdirSync(join(root, "styleguide"))) {
@@ -157,7 +166,7 @@ export function checkRepository(root) {
     for (const entry of findPreactDependencies(parsed)) violations.push(`${path}: ${entry}`);
   }
 
-  if (typeof peerVersion === "string") violations.push(...lockRuntimeViolations(read("pnpm-lock.yaml"), { peerVersion }));
+  if (typeof runtimeVersion === "string") violations.push(...lockRuntimeViolations(read("pnpm-lock.yaml"), { runtimeVersion }));
   return violations;
 }
 

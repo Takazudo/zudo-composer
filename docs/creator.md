@@ -79,7 +79,13 @@ artifacts, release activation state and test output are on-demand scratch state.
 After a clone-equivalent copy and install, `pnpm dev` opens the populated studio
 without modifying or rebuilding the committed initial CMS.
 
-`@takazudo/zfb` (zudo-react) is a direct peer-satisfying dependency, and the tool deduplicates it.
+The starter pins `@takazudo/zfb` to `10.2.1` so Composer and the pack share one
+zudo-react runtime. Hosts with their own compatible packs can also pin
+`10.1.0` or `10.2.0`.
+The current `@zudo-composer/ui` pack requires `10.2.1`. Run
+`node scripts/verify-zfb-peers.mjs` from the tool checkout to check strict
+installation, frozen reinstallation and visitor builds with each supported
+version and rejection of `10.0.0`.
 Tailwind remains tool-supplied: the host owns only its CSS entry and `@source`.
 The starter uses its own pack; adding `@zudo-composer/ui` requires the exact
 `ui-handoff.json` Git spec documented in `CLAUDE.md`. Adopting it does not
@@ -197,7 +203,7 @@ cat > package.json <<'JSON'
 {"name":"local-launcher","private":true,"dependencies":{
   "create-zudo-composer":"file:../archives/create-zudo-composer-0.0.0.tgz",
   "zudo-composer":"0.0.0","@zudo-composer/component-contract":"1.0.0",
-  "@takazudo/zfb":"10.1.0"}}
+  "@takazudo/zfb":"10.2.1"}}
 JSON
 cat > pnpm-workspace.yaml <<'YAML'
 packages: ['.']

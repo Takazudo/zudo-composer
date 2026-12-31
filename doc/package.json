@@ -19,9 +19,9 @@
     "dev:history": "doc-history-server --port 4322 --content-dir src/content/docs"
   },
   "dependencies": {
-    "@takazudo/zfb": "10.1.0",
-    "@takazudo/zfb-runtime": "10.1.0",
-    "@takazudo/zfb-md-wasm": "10.1.0",
+    "@takazudo/zfb": "10.2.1",
+    "@takazudo/zfb-runtime": "10.2.1",
+    "@takazudo/zfb-md-wasm": "10.2.1",
     "@takazudo/zudo-doc": "^19.2.0",
     "zod": "^4.6.7",
     "diff": "^8.0.3",
