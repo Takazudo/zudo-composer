@@ -273,7 +273,7 @@ describe("offline fixture manager provenance", () => {
     ["extra configuration", "configDependencies: {}", "configDependencies: {other: 1}"],
     ["specifier", "specifier: 12.30.1", "specifier: 12.30.0"],
     ["version", "version: 12.30.1", "version: 12.30.0"],
-    ["missing package", /  '@pnpm\/exe.android-arm64@12\.30\.1':\n    resolution:[^\n]*\n    cpu:[^\n]*\n    os:[^\n]*\n/u, ""],
+    ["missing package", / {2}'@pnpm\/exe.android-arm64@12\.30\.1':\n {4}resolution:[^\n]*\n {4}cpu:[^\n]*\n {4}os:[^\n]*\n/u, ""],
     ["manager integrity", "sha512-0Jdx", "sha512-1Jdx"],
     ["native integrity", "sha512-vP//", "sha512-wP//"],
     ["origin", "resolution: {integrity:", "resolution: {tarball: 'file:other.tgz', integrity:"],
