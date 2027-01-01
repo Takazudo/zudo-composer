@@ -76,9 +76,14 @@ export function validateHostName(name) {
 /** @param {CreatorMetadata} metadata */
 export function creatorDependencyVersions({ tool, contractVersion, hostedAuth, runtimeRev, contractGit }) {
   const scoped = tool.name === "@takazudo/zudo-composer";
+  // A new host needs one exact runtime even when an existing host can use another.
+  const zfb = tool.devDependencies["@takazudo/zfb"];
+  if (!/^\d+\.\d+\.\d+$/.test(zfb) || !tool.peerDependencies["@takazudo/zfb"]?.split(" || ").includes(zfb)) {
+    throw new Error("The creator requires an exact supported @takazudo/zfb development pin.");
+  }
   return {
     dependencies: {
-      "@takazudo/zfb": tool.peerDependencies["@takazudo/zfb"],
+      "@takazudo/zfb": zfb,
       "@zudo-composer/component-contract": scoped ? `npm:${installedName(tool, contractName)}@${contractVersion}` : contractGit ?? contractVersion,
       "zudo-composer": scoped ? `npm:${tool.name}@${tool.version}` : runtimeRev ? repository + runtimeRev : tool.version,
       ...(hostedAuth ? { "@noble/hashes": "2.5.1" } : {}),
@@ -136,7 +141,7 @@ export function assertCreatorVersionParity(manifest, metadata) {
       "zudo-composer": scoped ? `npm:@takazudo/zudo-composer@${metadata.tool.version}` : metadata.runtimeRev ? repository + metadata.runtimeRev : metadata.tool.version,
       "@zudo-composer/component-contract": scoped ? `npm:@takazudo/zudo-composer-component-contract@${metadata.contractVersion}` : metadata.contractGit ?? metadata.contractVersion,
       ...(metadata.hostedAuth ? { "@noble/hashes": "2.5.1" } : {}),
-      "@takazudo/zfb": metadata.tool.peerDependencies["@takazudo/zfb"],
+      "@takazudo/zfb": metadata.tool.devDependencies["@takazudo/zfb"],
     },
     devDependencies: {
       "@types/node": metadata.tool.devDependencies["@types/node"],

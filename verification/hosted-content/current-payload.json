@@ -1,7 +1,7 @@
 {
-  "packageOutputSha": "18917f3e9535436faa5739c154a780fb220bda32",
-  "payloadSha256": "a46955f86b15eb0e0dcb730f89cd336164def958bcd880ba1c9ef28d726eed84",
-  "rawPackageJsonSha256": "6104deaabbb0511be801a79fe5e7c4b3444f603740e9c17a131491b569955d98",
+  "packageOutputSha": "e001e99efc1fb5fa24dcd65cb69eecb4d038e37a",
+  "payloadSha256": "9a74b84b0087f603526119247c0342ff9a1bfb76317917b43122ce792c303e59",
+  "rawPackageJsonSha256": "b8b6095873d9536eae486491495a9984b6d1236347cafad5ce9ddaa8aa1bc3bf",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
     {
@@ -12,9 +12,9 @@
     },
     {
       "path": "README.md",
-      "bytes": 5760,
+      "bytes": 5837,
       "mode": 420,
-      "sha256": "d4f83132b0454802ae32e34df5ac40ba4348d7a4637b964e51b9759bb3b9242d"
+      "sha256": "0bfcaa0387b4b142b2ef2edaf3d17e330fe89592cb527441eb6738df5a80862a"
     },
     {
       "path": "bin/zudo-composer.mjs",
@@ -56,7 +56,7 @@
       "path": "docs/hosted-content.md",
       "bytes": 48123,
       "mode": 420,
-      "sha256": "21592bb18238a8fc1d9b4539cf27593d7841c69640f659ebbc555966a5c7bdc3"
+      "sha256": "d882a2b909e169a20cc3a102416c828c0fb850547143e763a7efdda70509a0e5"
     },
     {
       "path": "docs/hosted-teams.md",
@@ -114,9 +114,9 @@
     },
     {
       "path": "package.json",
-      "bytes": 11263,
+      "bytes": 11283,
       "mode": 420,
-      "sha256": "a85f1d640e3eafdba0ffd3d0c257d2c18225dd1b5f42b194f44cf32f47399424"
+      "sha256": "5cb912d4cf72cd249b5efc477140c1a63251a736bbf87825cd9471fe08d7c071"
     },
     {
       "path": "packages/image-editor/src/core/encode.ts",
@@ -972,9 +972,9 @@
     },
     {
       "path": "server/creator/project.mjs",
-      "bytes": 13514,
+      "bytes": 13824,
       "mode": 420,
-      "sha256": "44584bc954cc5aa8080e2d03b7fa29b51f0a7a64c9bbbf48d570a6660b08fe55"
+      "sha256": "78149f984592934e7e6e48db7114f70b4f97f5b1ab68880f186abfd8a067b1aa"
     },
     {
       "path": "server/dev-server.d.mts",
@@ -4862,7 +4862,7 @@
       "path": "ui-handoff.json",
       "bytes": 282,
       "mode": 420,
-      "sha256": "ca401ed5b429382ee66b6745a939e69092d87df6bad7989d388ede597893e9ee"
+      "sha256": "f9f0f116f06bffa7735d9577e40a3ea2d5453c6071b5b0594d5b2d1bb94567ab"
     }
   ]
 }

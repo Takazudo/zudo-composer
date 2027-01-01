@@ -202,28 +202,28 @@ importers:
         version: 6.44.2
       '@takazudo/zdtp':
         specifier: 0.11.5
-        version: 0.11.5(@takazudo/zfb@10.1.0)
+        version: 0.11.5(@takazudo/zfb@10.2.1)
       '@takazudo/zfb':
-        specifier: 10.1.0
-        version: 10.1.0
+        specifier: 10.2.1
+        version: 10.2.1
       '@takazudo/zfb-md-wasm':
-        specifier: 10.1.0
-        version: 10.1.0
+        specifier: 10.2.1
+        version: 10.2.1
       '@takazudo/zfb-runtime':
-        specifier: 10.1.0
-        version: 10.1.0(@takazudo/zfb@10.1.0)
+        specifier: 10.2.1
+        version: 10.2.1(@takazudo/zfb@10.2.1)
       '@takazudo/zudo-doc':
         specifier: 19.2.0
-        version: 19.2.0(@takazudo/zdtp@0.11.5(@takazudo/zfb@10.1.0))(@takazudo/zfb-md-wasm@10.1.0)(@takazudo/zfb-runtime@10.1.0(@takazudo/zfb@10.1.0))(@takazudo/zfb@10.1.0)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7)
+        version: 19.2.0(@takazudo/zdtp@0.11.5(@takazudo/zfb@10.2.1))(@takazudo/zfb-md-wasm@10.2.1)(@takazudo/zfb-runtime@10.2.1(@takazudo/zfb@10.2.1))(@takazudo/zfb@10.2.1)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7)
       '@takazudo/zudo-sg':
         specifier: ^0.16.5
-        version: 0.16.5(@codemirror/commands@6.11.2)(@codemirror/lang-markdown@6.5.3)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(@takazudo/zdtp@0.11.5(@takazudo/zfb@10.1.0))(@takazudo/zfb@10.1.0)(@takazudo/zudo-doc@19.2.0(@takazudo/zdtp@0.11.5(@takazudo/zfb@10.1.0))(@takazudo/zfb-md-wasm@10.1.0)(@takazudo/zfb-runtime@10.1.0(@takazudo/zfb@10.1.0))(@takazudo/zfb@10.1.0)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7))
+        version: 0.16.5(@codemirror/commands@6.11.2)(@codemirror/lang-markdown@6.5.3)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(@takazudo/zdtp@0.11.5(@takazudo/zfb@10.2.1))(@takazudo/zfb@10.2.1)(@takazudo/zudo-doc@19.2.0(@takazudo/zdtp@0.11.5(@takazudo/zfb@10.2.1))(@takazudo/zfb-md-wasm@10.2.1)(@takazudo/zfb-runtime@10.2.1(@takazudo/zfb@10.2.1))(@takazudo/zfb@10.2.1)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7))
       '@zudo-composer/component-contract':
         specifier: git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0
         version: https://codeload.github.com/Takazudo/zudo-composer/tar.gz/c0b452da075b66757c60bd0d721a47062d4354d0
       '@zudo-composer/ui':
-        specifier: git+https://github.com/Takazudo/zudo-composer.git#373f46d7968144dffa2fa0cc9213d77a7b8ee679
-        version: https://codeload.github.com/Takazudo/zudo-composer/tar.gz/373f46d7968144dffa2fa0cc9213d77a7b8ee679(@takazudo/zfb@10.1.0)(@zudo-composer/component-contract@https://codeload.github.com/Takazudo/zudo-composer/tar.gz/c0b452da075b66757c60bd0d721a47062d4354d0)(tailwindcss@4.3.5)
+        specifier: git+https://github.com/Takazudo/zudo-composer.git#18b3b42b8159bfb12c36492cc82bdd58e36fd978
+        version: https://codeload.github.com/Takazudo/zudo-composer/tar.gz/18b3b42b8159bfb12c36492cc82bdd58e36fd978(@takazudo/zfb@10.2.1)(@zudo-composer/component-contract@https://codeload.github.com/Takazudo/zudo-composer/tar.gz/c0b452da075b66757c60bd0d721a47062d4354d0)(tailwindcss@4.3.5)
       diff:
         specifier: ^8.0.4
         version: 8.0.4
@@ -853,47 +853,47 @@ packages:
       '@takazudo/zfb':
         optional: true
 
-  '@takazudo/zfb-darwin-arm64@10.1.0':
-    resolution: {integrity: sha512-S2iIzph3NoR+ZjH2hC0UHfO9H590FFi9Gs1k40bg5pIWsgtZ5kkCQbRzRGMJsU5Ngsg7JtL1B62vNPJxuvT1ag==}
+  '@takazudo/zfb-darwin-arm64@10.2.1':
+    resolution: {integrity: sha512-gH7FcpbpP6Dv4REBWbWOAfURC0eeoG21gj0ogK/IEg9bkaotOKH6xiYuSOdKBAIjbvMgUnsWm0nt0oawFkjmtg==}
     cpu: [arm64]
     os: [darwin]
 
-  '@takazudo/zfb-darwin-x64@10.1.0':
-    resolution: {integrity: sha512-lobRXwYgIpvtT2rOC0+KdsIM/zcHK23dyRXqI8NlQjSV9UG1HRdptorLVIMyVw6hAcZsf3kaTlWPOy7DZ0dvKQ==}
+  '@takazudo/zfb-darwin-x64@10.2.1':
+    resolution: {integrity: sha512-v8qD+tmLSULbqHsngcaW6FAMjd1rF15OUl472zGJnMljU1SDM6+KADdPepQ6bg8F5u+0XDTjpiNwI8VRHoUOkQ==}
     cpu: [x64]
     os: [darwin]
 
-  '@takazudo/zfb-linux-arm64-gnu@10.1.0':
-    resolution: {integrity: sha512-5M43WRmq0b/Qg+mH1O4Dh44SEBwApJduAtfeQyAfhE4Wyo6l3ftb7Z2djds0VLf/cRxH3I8LXhXfR2RUnH43Gw==}
+  '@takazudo/zfb-linux-arm64-gnu@10.2.1':
+    resolution: {integrity: sha512-G7Lij+CpsDesAeXqBs5y/8w1OtutrU4Xs5zLpMDQwpeGd26lLzgBIoLb5zWMWww3H1T1OfTHFBFNIXBjSWwilA==}
     cpu: [arm64]
     os: [linux]
 
-  '@takazudo/zfb-linux-x64-gnu@10.1.0':
-    resolution: {integrity: sha512-87UH8liMKftVHntMEuIILiMTbSn8ewfuJDgwHK64vFBSAQcmzjSph5B3cEBV/WpTm/S7YRL6Crg+wsLEfC3Mjg==}
+  '@takazudo/zfb-linux-x64-gnu@10.2.1':
+    resolution: {integrity: sha512-hVN4CUIegR5l9lRgKiUh3bZUxdyOzW08kGO57Op2dugL66JE3N9cui52NSQbzEEXfxAokdczxhMctQ18mr+uVA==}
     cpu: [x64]
     os: [linux]
 
-  '@takazudo/zfb-md-wasm@10.1.0':
-    resolution: {integrity: sha512-+fVZbgOCR35PcPEyS7ZkfVaAhIlKzuSOtCya5eTU99EdvfWTUZoOGN/RGpM/ryVUy1TUaVuC+w/QlWQVaE/lAQ==}
+  '@takazudo/zfb-md-wasm@10.2.1':
+    resolution: {integrity: sha512-Yqdy8yccjH+Gb0KMj5txG3r3XSKTVmWt7uWID0qEn+kg4wTbjU11/Af1wonLpLdiRM6/AcuthUgSGBxDO8N7Lw==}
     engines: {node: '>=20.0.0', pnpm: '>=10.0.0'}
 
-  '@takazudo/zfb-runtime@10.1.0':
-    resolution: {integrity: sha512-ZlVEanQW1QE5Ud/t2iABYBw1kCpbhG3GbmVEgxKN0fRCi6ZJRUrsVLHQ0/vdDKBM4i78b+BjLuRAK9QpRbIrZQ==}
+  '@takazudo/zfb-runtime@10.2.1':
+    resolution: {integrity: sha512-0veXYPCzAxjkQOwR9LUNbv3TWgqeAgBicH727OTonApUDVQpzNpBqsVsBNhGZrq1bqfEq/0gUFG65Frkt+ia6Q==}
     engines: {node: '>=24.0.0', pnpm: '>=10.0.0'}
     peerDependencies:
-      '@takazudo/zfb': 10.1.0
+      '@takazudo/zfb': 10.2.1
 
-  '@takazudo/zfb-slugify@10.1.0':
-    resolution: {integrity: sha512-aWH6kEsqCGgPrHzeuiYwbekT3efnd5mpqrlAGDodt4DV7NeTSMH/jcJ+mr940YiTkYFHbqZcfU4bzCcz6J4hCw==}
+  '@takazudo/zfb-slugify@10.2.1':
+    resolution: {integrity: sha512-tXptdPb93lkluWU2JWq/q4tZfiEr79rpvYinGDyBQ6xMErJRNLGVdeb9HthyPBHyckPHes/906U9gpJbOe9Y0g==}
     engines: {node: '>=24.0.0', pnpm: '>=10.0.0'}
 
-  '@takazudo/zfb-win32-x64-msvc@10.1.0':
-    resolution: {integrity: sha512-Ck8yibmr6X5rSZJ/XXUM40os+KUwp1XcCCcjBfBmWIzfhprsii6ivQuKZFbl5VubBraHiWX+ui9NVy7At5LYhA==}
+  '@takazudo/zfb-win32-x64-msvc@10.2.1':
+    resolution: {integrity: sha512-IDEekWdQ9lOjTZXqYin0kg17hiuXU29xaPIzEmGOqaEyJ7uor2X+QDuUFlAsMW3BZoeNVH0F5bh4JYYKdaT+UQ==}
     cpu: [x64]
     os: [win32]
 
-  '@takazudo/zfb@10.1.0':
-    resolution: {integrity: sha512-Fip/jIGOyJPfL0qZEq12jCVnY+XOgO4n6Vl0fau3MqWFbNkVpdESzLXJLbP+9GDSdcqSjULs2oK93WAsJkruow==}
+  '@takazudo/zfb@10.2.1':
+    resolution: {integrity: sha512-Dpbu8Aq8hBq9Xl3Lo9Pzc6teEo41HmhakO7G9vbdWnsCvQdG2JwWd5c4ecQrw+mydS3rPkCL6JA+i/DjXWyZ1g==}
     engines: {node: '>=24.0.0', pnpm: '>=10.0.0'}
     hasBin: true
 
@@ -999,11 +999,11 @@ packages:
     version: 1.0.0
     engines: {node: ^22.13.0 || >=24.0.0}
 
-  '@zudo-composer/ui@https://codeload.github.com/Takazudo/zudo-composer/tar.gz/373f46d7968144dffa2fa0cc9213d77a7b8ee679':
-    resolution: {gitHosted: true, integrity: sha512-ebBEpkUC5QZRVqFC67mXugME9TKcrKG4kcV4AVcfs5DhzYgnca052BmWcm0JxsuPXFmVD0aATlsCIef50nP74g==, tarball: https://codeload.github.com/Takazudo/zudo-composer/tar.gz/373f46d7968144dffa2fa0cc9213d77a7b8ee679}
+  '@zudo-composer/ui@https://codeload.github.com/Takazudo/zudo-composer/tar.gz/18b3b42b8159bfb12c36492cc82bdd58e36fd978':
+    resolution: {gitHosted: true, integrity: sha512-gIBKBeZcXhvjJsTdSHhCwnp045u/JRldhtfDMPila2piQpHbbDpTGDdP7we0VYVvoadoeg26D5bHPdt3ta5URQ==, tarball: https://codeload.github.com/Takazudo/zudo-composer/tar.gz/18b3b42b8159bfb12c36492cc82bdd58e36fd978}
     version: 0.1.0
     peerDependencies:
-      '@takazudo/zfb': 10.1.0
+      '@takazudo/zfb': 10.2.1
       '@zudo-composer/component-contract': ^1.0.0
       tailwindcss: ^4.0.0
 
@@ -1215,6 +1215,9 @@ packages:
   mdast-util-from-markdown@2.1.0:
     resolution: {integrity: sha512-KRLgmPaP2H1ul2bpoJkOS+9pAcDAAj9Nu1mqLnh8NLeJG5tlvj42TH80PIGBpROWlRXLk0lDrWNuZCFy/tsB4A==}
 
+  mdast-util-math@3.0.0:
+    resolution: {integrity: sha512-Tl9GBNeG/AhJnQM221bJR2HPvLOSnLE/T9cJI9tlc6zwQk2nPk/4f0cHkOdEixQPC/j8UtKDdITswvLAy1OZ1w==}
+
   mdast-util-mdx-expression@2.0.1:
     resolution: {integrity: sha512-J6f+9hUp+ldTZqKRSg7Vw5V6MqjATc+3E4gf3CFNcuZNWD8XdyI6zQ8GqH7f8169MM6P7hMBRDVGnn7oHB9kXQ==}
 
@@ -1406,6 +1409,9 @@ packages:
 
   unist-util-is@6.0.1:
     resolution: {integrity: sha512-LsiILbtBETkDz8I9p1dQ0uyRUWuaQzd/cuEeS1hoRSyW5E5XGmTzlwY1OrNzzakGowI9Dr/I8HVaw4hTtnxy8g==}
+
+  unist-util-remove-position@5.0.0:
+    resolution: {integrity: sha512-Hp5Kh3wLxv0PHj9m2yZhhLt58KzPtEYKQQ4yxfYFEO7EvHwzyDYnduhHnY1mDxoqr7VUwVuHXk9RXKIiYS1N8Q==}
 
   unist-util-stringify-position@4.0.0:
     resolution: {integrity: sha512-0ASV06AAoKCDkS2+xw5RXJywruurpbC4JZSm7nr7MOt1ojAzvyyaO+UxZf18j8FCF6kmzCZKcAgN/yu2gm2XgQ==}
@@ -1955,60 +1961,61 @@ snapshots:
       tailwindcss: 4.3.5
       vite: 8.4.5(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
 
-  '@takazudo/zdtp@0.11.5(@takazudo/zfb@10.1.0)':
+  '@takazudo/zdtp@0.11.5(@takazudo/zfb@10.2.1)':
     dependencies:
       '@tailwindcss/browser': 4.3.5
       culori: 4.0.2
       tailwind-merge: 3.7.3
     optionalDependencies:
-      '@takazudo/zfb': 10.1.0
+      '@takazudo/zfb': 10.2.1
 
-  '@takazudo/zfb-darwin-arm64@10.1.0':
+  '@takazudo/zfb-darwin-arm64@10.2.1':
     optional: true
 
-  '@takazudo/zfb-darwin-x64@10.1.0':
+  '@takazudo/zfb-darwin-x64@10.2.1':
     optional: true
 
-  '@takazudo/zfb-linux-arm64-gnu@10.1.0':
+  '@takazudo/zfb-linux-arm64-gnu@10.2.1':
     optional: true
 
-  '@takazudo/zfb-linux-x64-gnu@10.1.0':
+  '@takazudo/zfb-linux-x64-gnu@10.2.1':
     optional: true
 
-  '@takazudo/zfb-md-wasm@10.1.0':
+  '@takazudo/zfb-md-wasm@10.2.1':
     dependencies:
       '@types/mdast': 4.0.4
       mdast-util-directive: 3.2.1
+      mdast-util-math: 3.0.0
       mdast-util-mdx: 3.0.0
     transitivePeerDependencies:
       - supports-color
 
-  '@takazudo/zfb-runtime@10.1.0(@takazudo/zfb@10.1.0)':
+  '@takazudo/zfb-runtime@10.2.1(@takazudo/zfb@10.2.1)':
     dependencies:
-      '@takazudo/zfb': 10.1.0
+      '@takazudo/zfb': 10.2.1
       hono: 4.13.28
 
-  '@takazudo/zfb-slugify@10.1.0': {}
+  '@takazudo/zfb-slugify@10.2.1': {}
 
-  '@takazudo/zfb-win32-x64-msvc@10.1.0':
+  '@takazudo/zfb-win32-x64-msvc@10.2.1':
     optional: true
 
-  '@takazudo/zfb@10.1.0':
+  '@takazudo/zfb@10.2.1':
     dependencies:
-      '@takazudo/zfb-slugify': 10.1.0
+      '@takazudo/zfb-slugify': 10.2.1
     optionalDependencies:
-      '@takazudo/zfb-darwin-arm64': 10.1.0
-      '@takazudo/zfb-darwin-x64': 10.1.0
-      '@takazudo/zfb-linux-arm64-gnu': 10.1.0
-      '@takazudo/zfb-linux-x64-gnu': 10.1.0
-      '@takazudo/zfb-win32-x64-msvc': 10.1.0
+      '@takazudo/zfb-darwin-arm64': 10.2.1
+      '@takazudo/zfb-darwin-x64': 10.2.1
+      '@takazudo/zfb-linux-arm64-gnu': 10.2.1
+      '@takazudo/zfb-linux-x64-gnu': 10.2.1
+      '@takazudo/zfb-win32-x64-msvc': 10.2.1
 
-  '@takazudo/zudo-doc@19.2.0(@takazudo/zdtp@0.11.5(@takazudo/zfb@10.1.0))(@takazudo/zfb-md-wasm@10.1.0)(@takazudo/zfb-runtime@10.1.0(@takazudo/zfb@10.1.0))(@takazudo/zfb@10.1.0)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7)':
+  '@takazudo/zudo-doc@19.2.0(@takazudo/zdtp@0.11.5(@takazudo/zfb@10.2.1))(@takazudo/zfb-md-wasm@10.2.1)(@takazudo/zfb-runtime@10.2.1(@takazudo/zfb@10.2.1))(@takazudo/zfb@10.2.1)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7)':
     dependencies:
       '@babel/parser': 8.1.9
       '@inquirer/prompts': 10.0.2(@types/node@22.20.7)
-      '@takazudo/zfb': 10.1.0
-      '@takazudo/zfb-runtime': 10.1.0(@takazudo/zfb@10.1.0)
+      '@takazudo/zfb': 10.2.1
+      '@takazudo/zfb-runtime': 10.2.1(@takazudo/zfb@10.2.1)
       '@takazudo/zudo-icons': 0.1.1
       esbuild: 0.28.2
       fs-extra: 11.4.1
@@ -2021,8 +2028,8 @@ snapshots:
       yaml: 2.9.1
       zod: 4.6.7
     optionalDependencies:
-      '@takazudo/zdtp': 0.11.5(@takazudo/zfb@10.1.0)
-      '@takazudo/zfb-md-wasm': 10.1.0
+      '@takazudo/zdtp': 0.11.5(@takazudo/zfb@10.2.1)
+      '@takazudo/zfb-md-wasm': 10.2.1
       diff: 8.0.4
     transitivePeerDependencies:
       - '@types/node'
@@ -2040,16 +2047,16 @@ snapshots:
 
   '@takazudo/zudo-icons@0.1.1': {}
 
-  '@takazudo/zudo-sg@0.16.5(@codemirror/commands@6.11.2)(@codemirror/lang-markdown@6.5.3)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(@takazudo/zdtp@0.11.5(@takazudo/zfb@10.1.0))(@takazudo/zfb@10.1.0)(@takazudo/zudo-doc@19.2.0(@takazudo/zdtp@0.11.5(@takazudo/zfb@10.1.0))(@takazudo/zfb-md-wasm@10.1.0)(@takazudo/zfb-runtime@10.1.0(@takazudo/zfb@10.1.0))(@takazudo/zfb@10.1.0)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7))':
+  '@takazudo/zudo-sg@0.16.5(@codemirror/commands@6.11.2)(@codemirror/lang-markdown@6.5.3)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(@takazudo/zdtp@0.11.5(@takazudo/zfb@10.2.1))(@takazudo/zfb@10.2.1)(@takazudo/zudo-doc@19.2.0(@takazudo/zdtp@0.11.5(@takazudo/zfb@10.2.1))(@takazudo/zfb-md-wasm@10.2.1)(@takazudo/zfb-runtime@10.2.1(@takazudo/zfb@10.2.1))(@takazudo/zfb@10.2.1)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7))':
     dependencies:
       '@codemirror/commands': 6.11.2
       '@codemirror/lang-markdown': 6.5.3
       '@codemirror/language': 6.13.1
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.44.2
-      '@takazudo/zdtp': 0.11.5(@takazudo/zfb@10.1.0)
-      '@takazudo/zfb': 10.1.0
-      '@takazudo/zudo-doc': 19.2.0(@takazudo/zdtp@0.11.5(@takazudo/zfb@10.1.0))(@takazudo/zfb-md-wasm@10.1.0)(@takazudo/zfb-runtime@10.1.0(@takazudo/zfb@10.1.0))(@takazudo/zfb@10.1.0)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7)
+      '@takazudo/zdtp': 0.11.5(@takazudo/zfb@10.2.1)
+      '@takazudo/zfb': 10.2.1
+      '@takazudo/zudo-doc': 19.2.0(@takazudo/zdtp@0.11.5(@takazudo/zfb@10.2.1))(@takazudo/zfb-md-wasm@10.2.1)(@takazudo/zfb-runtime@10.2.1(@takazudo/zfb@10.2.1))(@takazudo/zfb@10.2.1)(@types/node@22.20.7)(diff@8.0.4)(zod@4.6.7)
       '@takazudo/zudo-editor': 0.1.5(@codemirror/commands@6.11.2)(@codemirror/lang-markdown@6.5.3)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)
       postcss: 8.5.35
     transitivePeerDependencies:
@@ -2091,10 +2098,10 @@ snapshots:
 
   '@zudo-composer/component-contract@https://codeload.github.com/Takazudo/zudo-composer/tar.gz/c0b452da075b66757c60bd0d721a47062d4354d0': {}
 
-  '@zudo-composer/ui@https://codeload.github.com/Takazudo/zudo-composer/tar.gz/373f46d7968144dffa2fa0cc9213d77a7b8ee679(@takazudo/zfb@10.1.0)(@zudo-composer/component-contract@https://codeload.github.com/Takazudo/zudo-composer/tar.gz/c0b452da075b66757c60bd0d721a47062d4354d0)(tailwindcss@4.3.5)':
+  '@zudo-composer/ui@https://codeload.github.com/Takazudo/zudo-composer/tar.gz/18b3b42b8159bfb12c36492cc82bdd58e36fd978(@takazudo/zfb@10.2.1)(@zudo-composer/component-contract@https://codeload.github.com/Takazudo/zudo-composer/tar.gz/c0b452da075b66757c60bd0d721a47062d4354d0)(tailwindcss@4.3.5)':
     dependencies:
-      '@takazudo/zfb': 10.1.0
-      '@takazudo/zfb-md-wasm': 10.1.0
+      '@takazudo/zfb': 10.2.1
+      '@takazudo/zfb-md-wasm': 10.2.1
       '@zudo-composer/component-contract': https://codeload.github.com/Takazudo/zudo-composer/tar.gz/c0b452da075b66757c60bd0d721a47062d4354d0
       dompurify: 3.5.0
       tailwindcss: 4.3.5
@@ -2304,6 +2311,18 @@ snapshots:
       micromark-util-symbol: 2.0.1
       micromark-util-types: 2.0.3
       unist-util-stringify-position: 4.0.0
+    transitivePeerDependencies:
+      - supports-color
+
+  mdast-util-math@3.0.0:
+    dependencies:
+      '@types/hast': 3.0.5
+      '@types/mdast': 4.0.4
+      devlop: 1.1.0
+      longest-streak: 3.1.0
+      mdast-util-from-markdown: 2.1.0
+      mdast-util-to-markdown: 2.2.0
+      unist-util-remove-position: 5.0.0
     transitivePeerDependencies:
       - supports-color
 
@@ -2620,6 +2639,11 @@ snapshots:
   unist-util-is@6.0.1:
     dependencies:
       '@types/unist': 3.0.3
+
+  unist-util-remove-position@5.0.0:
+    dependencies:
+      '@types/unist': 3.0.3
+      unist-util-visit: 5.1.0
 
   unist-util-stringify-position@4.0.0:
     dependencies:

@@ -31,9 +31,9 @@ describe("one zudo-react runtime in the tool graph", () => {
     expect([...resolved]).toHaveLength(1);
   });
 
-  it("locks exactly one @takazudo/zfb version for every tool-graph importer, equal to the tool's peer", () => {
-    const peer = readJson("package.json").peerDependencies[ZUDO_REACT_PACKAGE];
-    expect(peer).toMatch(/^\d+\.\d+\.\d+$/);
+  it("locks exactly one @takazudo/zfb version for every tool-graph importer, equal to the tool's development pin", () => {
+    const pin = readJson("package.json").devDependencies[ZUDO_REACT_PACKAGE];
+    expect(pin).toMatch(/^\d+\.\d+\.\d+$/);
     // pnpm 12 writes its package-manager environment as a first document.
     const lock = parseAllDocuments(readFileSync(join(repo, "pnpm-lock.yaml"), "utf8")).at(-1)!.toJS() as { importers: Record<string, Record<string, Record<string, { version: string }> | undefined>> };
     const versions = new Set<string>();
@@ -44,14 +44,16 @@ describe("one zudo-react runtime in the tool graph", () => {
         if (entry) versions.add(entry.version.replace(/\(.*$/, ""));
       }
     }
-    expect([...versions]).toEqual([peer]);
+    expect([...versions]).toEqual([pin]);
   });
 
   it("names @takazudo/zfb, never preact, as the runtime peer of the tool and every pack", () => {
-    const peer = readJson("package.json").peerDependencies[ZUDO_REACT_PACKAGE];
+    const pin = readJson("package.json").devDependencies[ZUDO_REACT_PACKAGE];
     for (const path of ["package.json", "packages/ui/package.json", "packages/fixture-themeset/package.json"]) {
       const manifest = readJson(path);
-      expect(manifest.peerDependencies[ZUDO_REACT_PACKAGE], path).toBe(peer);
+      const peer = manifest.peerDependencies[ZUDO_REACT_PACKAGE];
+      if (path === "package.json") expect(peer.split(" || ")).toContain(pin);
+      else expect(peer, path).toBe(pin);
       expect(manifest.peerDependencies.preact, path).toBeUndefined();
     }
   });

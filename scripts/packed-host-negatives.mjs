@@ -8,8 +8,12 @@ import { packPackage, run } from "./packed-host-helpers.mjs";
 
 export const MISSING_RUNTIME = "plugins/roots.mjs";
 
-/** @param {string} toolTarball @param {string} workspace */
-export async function packMissingRuntime(toolTarball, workspace) {
+/**
+ * @param {string} toolTarball
+ * @param {string} workspace
+ * @param {{packageManager: string, manager: string, env: NodeJS.ProcessEnv}} [offlineFixture]
+ */
+export async function packMissingRuntime(toolTarball, workspace, offlineFixture) {
   const source = join(workspace, "missing-runtime-source");
   await mkdir(source);
   await run("tar", ["-xzf", toolTarball.slice(5), "-C", source], workspace);
@@ -22,13 +26,27 @@ export async function packMissingRuntime(toolTarball, workspace) {
   // pnpm pack removes packageManager. Restore its retained exact engine pin
   // only in this disposable repack source so Corepack cannot select a global
   // fallback before reaching the intended missing-runtime failure.
-  if (!manifest.packageManager && typeof manifest.engines?.pnpm === "string") {
+  if (offlineFixture) {
+    // The synthetic source has an integrity-qualified pin. The engine alone
+    // cannot recover it, so check the packed engine before restoring the pin.
+    const pin = offlineFixture.packageManager;
+    if (pin.split("+")[0] !== `pnpm@${manifest.engines?.pnpm}` ||
+        (manifest.packageManager !== undefined && manifest.packageManager !== pin)) {
+      throw new Error("Offline repack requires the original pnpm declaration and engine");
+    }
+    manifest.packageManager = pin;
+    await writeFile(join(packageRoot, "pnpm-workspace.yaml"), "packages: []\noffline: true\n", { flag: "wx" });
+    await writeFile(join(packageRoot, "pnpm-lock.yaml"), offlineFixture.manager, { flag: "wx" });
+  } else if (!manifest.packageManager && typeof manifest.engines?.pnpm === "string") {
     if (!/^\d+\.\d+\.\d+$/.test(manifest.engines.pnpm)) throw new Error("Negative repack requires an exact pnpm engine pin");
     manifest.packageManager = `pnpm@${manifest.engines.pnpm}`;
   }
   manifest.files.push(`!${MISSING_RUNTIME}`);
   await writeFile(join(packageRoot, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-  const broken = await packPackage(packageRoot, join(workspace, "missing-runtime-tarball"));
+  const broken = await packPackage(packageRoot, join(workspace, "missing-runtime-tarball"), offlineFixture?.env);
+  if (offlineFixture && await readFile(join(packageRoot, "pnpm-lock.yaml"), "utf8") !== offlineFixture.manager) {
+    throw new Error("Offline repack changed the validated manager lock");
+  }
   const { stdout } = await run("tar", ["-tzf", broken.slice(5)], workspace);
   if (stdout.split("\n").includes(`package/${MISSING_RUNTIME}`)) throw new Error("The negative pack still shipped the excluded runtime file");
   return broken;

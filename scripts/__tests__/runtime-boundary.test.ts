@@ -80,7 +80,7 @@ describe("Preact specifiers", () => {
 });
 
 describe("lockfile runtime graph", () => {
-  it("accepts one runtime equal to the peer and ignores the separate doc graph", () => {
+  it("accepts one runtime equal to the development pin and ignores the separate doc graph", () => {
     const lock = lockfile(`${toolImporter}
   doc:
     dependencies:
@@ -92,7 +92,7 @@ describe("lockfile runtime graph", () => {
   '@takazudo/zfb@6.0.1': {}
   left-pad@1.0.0: {}
 `);
-    expect(lockRuntimeViolations(lock, { peerVersion: "7.2.0" })).toEqual([]);
+    expect(lockRuntimeViolations(lock, { runtimeVersion: "7.2.0" })).toEqual([]);
   });
 
   it("rejects a second runtime reached transitively from the tool graph", () => {
@@ -106,18 +106,18 @@ describe("lockfile runtime graph", () => {
     dependencies:
       '@takazudo/zfb': 6.0.1
 `);
-    expect(lockRuntimeViolations(lock, { peerVersion: "7.2.0" })).toEqual([
-      "the tool's runtime graph resolves @takazudo/zfb@6.0.1; only the peer 7.2.0 is allowed",
+    expect(lockRuntimeViolations(lock, { runtimeVersion: "7.2.0" })).toEqual([
+      "the tool's runtime graph resolves @takazudo/zfb@6.0.1; only the development pin 7.2.0 is allowed",
     ]);
   });
 
-  it("rejects a runtime that differs from the peer and a graph without one", () => {
+  it("rejects a runtime that differs from the development pin and a graph without one", () => {
     const other = lockfile(toolImporter.replaceAll("7.2.0", "7.1.0"), "\n  '@takazudo/zfb@7.1.0': {}\n  left-pad@1.0.0: {}\n");
-    expect(lockRuntimeViolations(other, { peerVersion: "7.2.0" })).toEqual([
-      "the tool's runtime graph resolves @takazudo/zfb@7.1.0; only the peer 7.2.0 is allowed",
+    expect(lockRuntimeViolations(other, { runtimeVersion: "7.2.0" })).toEqual([
+      "the tool's runtime graph resolves @takazudo/zfb@7.1.0; only the development pin 7.2.0 is allowed",
     ]);
     const none = lockfile("\n  .:\n    devDependencies:\n      left-pad:\n        specifier: ^1.0.0\n        version: 1.0.0\n", "\n  left-pad@1.0.0: {}\n");
-    expect(lockRuntimeViolations(none, { peerVersion: "7.2.0" })).toEqual(["the tool's runtime graph resolves no @takazudo/zfb"]);
+    expect(lockRuntimeViolations(none, { runtimeVersion: "7.2.0" })).toEqual(["the tool's runtime graph resolves no @takazudo/zfb"]);
   });
 
   it("rejects any Preact package in the lockfile, including the doc graph", () => {
@@ -132,7 +132,7 @@ describe("lockfile runtime graph", () => {
   left-pad@1.0.0: {}
   preact@10.29.8: {}
 `);
-    expect(lockRuntimeViolations(lock, { peerVersion: "7.2.0" })).toEqual(["lockfile resolves preact@10.29.8"]);
+    expect(lockRuntimeViolations(lock, { runtimeVersion: "7.2.0" })).toEqual(["lockfile resolves preact@10.29.8"]);
   });
 });
 
@@ -157,6 +157,24 @@ describe("repository scan", () => {
     expect(checkRepository(fixtureRepository())).toEqual([]);
   });
 
+  it("allows a second host peer while keeping exactly one development runtime", () => {
+    const root = fixtureRepository();
+    const path = join(root, "package.json");
+    const manifest = JSON.parse(readFileSync(path, "utf8"));
+    manifest.peerDependencies["@takazudo/zfb"] = "7.2.0 || 7.3.0";
+    writeFileSync(path, JSON.stringify(manifest));
+    expect(checkRepository(root)).toEqual([]);
+    manifest.devDependencies["@takazudo/zfb"] = "7.3.0";
+    writeFileSync(path, JSON.stringify(manifest));
+    expect(checkRepository(root)).toEqual(["the tool's runtime graph resolves @takazudo/zfb@7.2.0; only the development pin 7.3.0 is allowed"]);
+    manifest.peerDependencies["@takazudo/zfb"] = "7.2.0";
+    writeFileSync(path, JSON.stringify(manifest));
+    expect(checkRepository(root)).toContain("package.json must pin one supported @takazudo/zfb development version");
+    manifest.peerDependencies["@takazudo/zfb"] = "^7.2.0";
+    writeFileSync(path, JSON.stringify(manifest));
+    expect(checkRepository(root)).toContain("package.json must list exact @takazudo/zfb peer versions");
+  });
+
   it("fails on Preact in tool source, pack source, a manifest or a styleguide preview", () => {
     const root = fixtureRepository();
     writeFileSync(join(root, "src/app.tsx"), 'import { h } from "preact";\n');
@@ -173,8 +191,8 @@ describe("repository scan", () => {
     ]);
   });
 
-  it("keeps the real root lockfile on one runtime equal to the tool peer", () => {
+  it("keeps the real root lockfile on one runtime equal to the development pin", () => {
     const manifest = JSON.parse(readFileSync(join(repo, "package.json"), "utf8"));
-    expect(lockRuntimeViolations(readFileSync(join(repo, "pnpm-lock.yaml"), "utf8"), { peerVersion: manifest.peerDependencies["@takazudo/zfb"] })).toEqual([]);
+    expect(lockRuntimeViolations(readFileSync(join(repo, "pnpm-lock.yaml"), "utf8"), { runtimeVersion: manifest.devDependencies["@takazudo/zfb"] })).toEqual([]);
   });
 });
