@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "5fc77d83fd58bd499e803e7930beaa48b639a1db",
-  "payloadSha256": "17987c1304f9277784ef57889e7fcd87b114f80a572284ef1c67055ebd2d5f19",
+  "packageOutputSha": "4515edb6229ddfb781b9a588b414f5fa7eff419a",
+  "payloadSha256": "ce6abe0a713908b163f90b82ed7ba07a91c4479d128d7c2dda4d6e2f67f6b1de",
   "rawPackageJsonSha256": "b8b6095873d9536eae486491495a9984b6d1236347cafad5ce9ddaa8aa1bc3bf",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -1332,9 +1332,9 @@
     },
     {
       "path": "server/hosted-teams/console.mjs",
-      "bytes": 109377,
+      "bytes": 109566,
       "mode": 420,
-      "sha256": "48c7d436966edf1373aebb667bafbd0c21fe89669c70b6b53d85ffbac1d537e2"
+      "sha256": "e65d378e7ecf0a840b9c752e2412632ed4981e0a3e19585ef5f43ea6cdc2dd31"
     },
     {
       "path": "server/hosted-teams/index.d.mts",
@@ -3990,9 +3990,9 @@
     },
     {
       "path": "src/hosted-teams/console/console.ts",
-      "bytes": 48430,
+      "bytes": 48635,
       "mode": 420,
-      "sha256": "dc49d8976ce2fc236eb00d1a51e732268af4c3c94340d444bfd8b218171a1085"
+      "sha256": "043fa7a480e66dffd2e65906f7d16dc54a6f61d4c97e99d1ee34c821107a6acb"
     },
     {
       "path": "src/hosted-teams/console/html.ts",
