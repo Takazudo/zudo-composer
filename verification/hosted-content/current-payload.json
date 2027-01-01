@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "8e9a05db8f7786b50c5b78164d3c739dd63a8218",
-  "payloadSha256": "6622481d614014684c20d9aee184d45ab73bc38f9673cd7d1593c9e98847e9ea",
+  "packageOutputSha": "59432bd24f78c9ae6e763b53b3762e1349c5471e",
+  "payloadSha256": "6d75ae8e572988e4b312ce63c28cab1cc416b5847af6cd5dca260a6f4eb133c0",
   "rawPackageJsonSha256": "b8b6095873d9536eae486491495a9984b6d1236347cafad5ce9ddaa8aa1bc3bf",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -2490,9 +2490,9 @@
     },
     {
       "path": "src/app/studio/site-data.ts",
-      "bytes": 17293,
+      "bytes": 17637,
       "mode": 420,
-      "sha256": "56ee7ee2bd8673b943bd9e64a974e22ad564bf6cdf6be26fd6cfb22fc0bb6fef"
+      "sha256": "f57cfe469d5ec208327eeb631a61b1685f7f7f23f75f762ae6d375ad167da930"
     },
     {
       "path": "src/app/studio/site-index.ts",
@@ -2538,9 +2538,9 @@
     },
     {
       "path": "src/app/studio/studio.tsx",
-      "bytes": 17704,
+      "bytes": 17702,
       "mode": 420,
-      "sha256": "42a10b8ebaf16909eface9f1c957c1fc866a74b8f51409c114c4204477d76807"
+      "sha256": "cc762fa975e4a9fba904b5da166fe9dd2212e825497f157002140fa55e52196b"
     },
     {
       "path": "src/app/studio/title-input.css",
