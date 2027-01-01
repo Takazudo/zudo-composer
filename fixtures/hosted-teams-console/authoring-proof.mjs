@@ -140,8 +140,17 @@ try {
       const r = route.request(), u = new URL(r.url());
       if (u.origin !== issuer) return route.abort();
       const request = new Request(u, { method: r.method(), headers: { ...r.headers(), ...identity.headers }, body: r.postData() });
-      const response = sample && u.pathname === path ? await consoleApp.reviewPage(request, env, sample)
+      let response = sample && u.pathname === path ? await consoleApp.reviewPage(request, env, sample)
         : await oauth.handle(request, env) ?? await review(request, env) ?? await consoleApp.fetch(request, env);
+      // Playwright routes only the first request of a redirect chain. Keep the
+      // POST and its same-origin 303 follow-up inside the synthetic host.
+      if (r.method() === "POST") {
+        assert.equal(u.pathname, path);
+        assert.equal(response.status, 303, "review decision");
+        assert.equal(response.headers.get("location"), path);
+        response = await review(new Request(issuer + path, { headers: identity.headers }), env);
+        assert.equal(response?.status, 200, "review after decision");
+      }
       return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
     };
     await page.route("**/*", serve);
@@ -209,7 +218,10 @@ try {
     assert.ok((await page.locator("body").innerText()).includes("26–50 / 194"));
     await page.locator('button[value="reject"]').focus();
     await page.screenshot({ path: join(dir, locale + "-review-page-2.png"), fullPage: true });
-    await page.keyboard.press("Enter");
+    await Promise.all([
+      page.waitForResponse(r => r.request().method() === "POST" && r.url() === issuer + path),
+      page.keyboard.press("Enter"),
+    ]);
     await page.waitForSelector("h1:focus");
     assert.ok((await page.locator("body").innerText()).includes(locale === "ja" ? "拒否済み" : "rejected"));
     await inspect("rejected", path);
@@ -237,7 +249,8 @@ try {
     assert.equal(result.data?.outcome, "saved", JSON.stringify(result.error));
     assert.deepEqual(await mcp.call("composer_content_apply", args), result);
     assert.equal((await store.head("content")).generation, 1);
-    await page.reload();
+    // Reopen by GET so the intercepted decision POST is never submitted twice.
+    await page.goto(issuer + path);
     await page.getByText(locale === "ja" ? "完了" : "Saved as drafts", { exact: true }).waitFor();
 
     // Separate admin grant and approval. Interrupt only after the disposable D1 publisher has committed.
