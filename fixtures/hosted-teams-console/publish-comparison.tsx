@@ -1,6 +1,6 @@
 // Mount the actual Studio dialog over the same synthetic FAQ additions as the Teams review.
 import "../../src/app/opening";
-import { getScope, signal } from "@takazudo/zfb/zudo-react";
+import { getScope, Show, signal } from "@takazudo/zfb/zudo-react";
 import { initializeHostedEditorLocale } from "../../src/app/editor-locale";
 import { createFrameState } from "../../src/app/frame/frame-state";
 import type { ContentPublishing } from "../../src/app/provider-integration";
@@ -27,19 +27,25 @@ const site = createSiteData({
   source: { getCurrentSiteProject: async () => ({ status: "ready", project }), subscribeChanges: () => () => {}, readPublishedContent: async () => published },
   catalog, manifest, presentation, draftScope: ({ id }) => id,
 });
+let calls = 0;
+document.body.dataset.publishCalls = "0";
 const publishing: ContentPublishing = {
   canPublish: true,
   plan: async () => ({ digest: "comparison", structureChanged: false, entries: provider.entries.filter(item => item.modelId === "faq").map(item => ({
     entry: { providerId: provider.id, modelId: item.modelId, recordId: item.id }, change: "added", fields: ["question", "answer"],
   })) }),
-  apply: async () => { throw new Error("Comparison only"); },
+  apply: async () => { document.body.dataset.publishCalls = String(++calls); throw new Error("Comparison only"); },
 };
 function Comparison() {
   const scope = getScope();
   const studio = createStudioState({ scope, site, frame: createFrameState(scope, labels), location: signal("/content"),
     presentation, order: createTypeOrder(), store: () => undefined, publishing });
   scope.onCleanup(() => site.dispose());
-  return <PublishDialog studio={studio} publishing={publishing} onClose={() => {}} />;
+  const open = signal(false);
+  return <>
+    <button id="review" on:click={() => { open.value = true; }}>Review changes</button>
+    <Show when={open}>{() => <PublishDialog studio={studio} publishing={publishing} onClose={() => { open.value = false; }} />}</Show>
+  </>;
 }
 mountOwned(Comparison, {}, { parent: document.querySelector("#app")!, name: "Comparison" });
 site.start();

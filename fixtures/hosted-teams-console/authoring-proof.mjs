@@ -7,7 +7,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { chromium } from "@playwright/test";
-import { buildComparison } from "./publish-comparison.mjs";
+import { buildComparison, screenTime, widths } from "./publish-comparison.mjs";
 import { Miniflare } from "miniflare";
 import { applyTeamsMigrations, invite, issueLoginCode, redeemCode, resolveIdentity } from "zudo-composer/hosted-teams";
 import { createMemoryMailSink } from "zudo-composer/hosted-teams/testing";
@@ -136,7 +136,8 @@ try {
     let path = "/projects/sample/mcp/reviews/" + plan.operationId;
     const review = createHostedAuthoringReviewHandler({ ...options, console: consoleApp,
       current: plan => plan.kind === "publish" ? admin() : editor(), permits: async actor => actor.userId === owner.user });
-    const page = await browser.newPage();
+    const page = await browser.newPage({ locale });
+    await page.clock.setFixedTime(screenTime);
     let identity = owner;
     let sample;
     const serve = async route => {
@@ -159,7 +160,7 @@ try {
     await page.route("**/*", serve);
     async function inspect(name, url, status = 200) {
       assert.equal((await page.goto(issuer + url)).status(), status);
-      for (const theme of ["light", "dark"]) for (const width of [390, 600, 601, 859, 860, 1440]) {
+      for (const theme of ["light", "dark"]) for (const width of widths) {
         await page.emulateMedia({ colorScheme: theme });
         await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
         const tag = [locale, name, theme, width].join("-");
@@ -185,7 +186,7 @@ try {
         const visibleScopes = await page.locator('input[name="scope"]:visible:enabled').evaluateAll(inputs =>
           inputs.filter(input => input.labels?.[0]?.innerText.trim()).map(input => input.value));
         assert.deepEqual(visibleScopes, expected, tag);
-        metrics.push({ tag, ...measures, visibleScopes });
+        metrics.push({ tag, ...measures, visibleScopes, screenTime });
         assert.equal(measures.width, measures.client, tag);
         assert.equal(measures.checked, 0, tag);
         if (measures.box !== null) assert.ok(measures.box >= (measures.coarse ? 44 : measures.small ? 32 : 36), tag);
