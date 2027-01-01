@@ -1,13 +1,14 @@
 // @vitest-environment node
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { basename, delimiter, join, resolve } from "node:path";
+import { basename, delimiter, join, relative, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   FIRST_PARTY, MANDATORY_FIRST_PARTY, assertConfinedWrites, assertExternalWorkspace, assertInstalledHost,
-  configurePackedHost, copyPackedHost, discoverPackedHosts, isolatedEnvironment,
+  configurePackedHost, copyPackedHost, discoverPackedHosts, isolatedEnvironment, offlineFixtureManagerLock,
   packedHostManifest, packedHostMatrix, packPackage, pnpm, repositoryRoots, run, selectPackedHosts,
   startHostServer, tree,
 } from "../packed-host-helpers.mjs";
@@ -36,7 +37,7 @@ const declared = () => ({
   name: "demo-proof", version: "0.0.0", private: true, type: "module",
   exports: { "./components": "./components/pack.ts" },
   scripts: { test: "vitest run", seed: "zudo-composer seed" },
-  devDependencies: { "zudo-composer": "workspace:*", "@zudo-composer/component-contract": "workspace:*", "@takazudo/zfb": "10.1.0" },
+  devDependencies: { "zudo-composer": "workspace:*", "@zudo-composer/component-contract": "workspace:*", "@takazudo/zfb": "10.2.1" },
 });
 const archiveSpecs = { "zudo-composer": "file:/tmp/tool.tgz", "@zudo-composer/component-contract": "file:/tmp/contract.tgz", "@zudo-composer/ui": "file:/tmp/ui.tgz" };
 const { "@zudo-composer/ui": uiArchive, ...mandatoryArchives } = archiveSpecs;
@@ -193,7 +194,9 @@ describe("packed host discovery and manifest isolation", () => {
   it("keeps every isolation setting", async () => {
     const host = await temporary();
     await put(host, "package.json", JSON.stringify(declared()));
+    await put(host, "pnpm-lock.yaml", "stale workspace lockfile");
     await configurePackedHost(host, archiveSpecs, packageManager);
+    expect(await readdir(host)).not.toContain("pnpm-lock.yaml");
     const workspace = await readFile(join(host, "pnpm-workspace.yaml"), "utf8");
     for (const setting of ["nodeLinker: isolated", "hoist: false", "shamefullyHoist: false", "strictPeerDependencies: true", "linkWorkspacePackages: false", "preferWorkspacePackages: false", "resolvePeersFromWorkspaceRoot: false"]) expect(workspace).toContain(setting);
   });
@@ -205,6 +208,9 @@ describe("pristine generated-host snapshot", () => {
     await put(host, "site-project.json", "{}");
     await put(host, "cms/workspaces/current.json", "{\"generation\":3}");
     const before = await snapshotGeneratedHost(host);
+    await put(host, "pnpm-lock.yaml");
+    await expect(snapshotGeneratedHost(host)).rejects.toThrow("retained pnpm-lock.yaml");
+    await rm(join(host, "pnpm-lock.yaml"));
     await put(host, "cms/workspaces/current.json", "{\"generation\":4}");
     expect(await snapshotGeneratedHost(host)).not.toEqual(before);
     await mkdir(join(host, "node_modules"));
@@ -250,13 +256,153 @@ describe("packed host write confinement", () => {
   });
 });
 
+const repositoryLock = () => readFile(join(repositoryRoot, "pnpm-lock.yaml"), "utf8");
+
+describe("offline fixture manager provenance", () => {
+  it("requires the repository packageManager version and integrity", async () => {
+    const lock = await repositoryLock();
+    for (const declaration of ["", packageManager.replace("12.30.1", "12.30.0"), packageManager.slice(0, -1)]) {
+      await expect(offlineFixtureManagerLock(lock, declaration)).rejects.toThrow("packageManager");
+    }
+  });
+
+  it.each([
+    ["missing configuration", /^[\s\S]*?\n---\n/u, "---\n"],
+    ["missing manager", "packageManagerDependencies:", "other:"],
+    ["duplicate key", "configDependencies: {}", "configDependencies: {}\n    configDependencies: {}"],
+    ["extra configuration", "configDependencies: {}", "configDependencies: {other: 1}"],
+    ["specifier", "specifier: 12.30.1", "specifier: 12.30.0"],
+    ["version", "version: 12.30.1", "version: 12.30.0"],
+    ["missing package", / {2}'@pnpm\/exe.android-arm64@12\.30\.1':\n {4}resolution:[^\n]*\n {4}cpu:[^\n]*\n {4}os:[^\n]*\n/u, ""],
+    ["manager integrity", "sha512-0Jdx", "sha512-1Jdx"],
+    ["native integrity", "sha512-vP//", "sha512-wP//"],
+    ["origin", "resolution: {integrity:", "resolution: {tarball: 'file:other.tgz', integrity:"],
+    ["missing snapshot", "  '@pnpm/exe.android-arm64@12.30.1':\n    optional: true", ""],
+    ["nonterminal snapshot", "optional: true", "optional: true\n    dependencies: {other: 1}"],
+    ["missing edge", "      '@pnpm/exe.android-arm64': 12.30.1", ""],
+    ["edge version", "'@pnpm/exe.android-arm64': 12.30.1", "'@pnpm/exe.android-arm64': 12.30.0"],
+    ["unexpected snapshot", "snapshots:", "snapshots:\n  other: {}"],
+  ] as [string, string | RegExp, string][])("rejects %s", async (_label, pattern, replacement) => {
+    const lock = await repositoryLock();
+    const changed = lock.replace(pattern, replacement);
+    expect(changed).not.toBe(lock);
+    await expect(offlineFixtureManagerLock(changed, packageManager)).rejects.toThrow();
+  });
+});
+
+async function offlineFixture() {
+  const workspace = await temporary();
+  const lock = await repositoryLock();
+  const manager = await offlineFixtureManagerLock(lock, packageManager);
+  // pnpm's XDG metadata cache starts empty before the first pack. Keep the
+  // pinned launcher and package store, without restoring npm_/pnpm_ settings.
+  const cache = join(workspace, "empty-cache");
+  await mkdir(cache);
+  const env = isolatedEnvironment([repositoryRoot], { ...process.env, XDG_CACHE_HOME: cache });
+  expect(env.XDG_CACHE_HOME).toBe(cache);
+  expect(await readdir(cache)).toEqual([]);
+  return { workspace, lock, manager, cache, env };
+}
+
+type OfflineFixture = Awaited<ReturnType<typeof offlineFixture>>;
+
+async function offlineHost({ workspace, lock, manager, env }: OfflineFixture, tarballs: Record<string, string>) {
+  const host = join(workspace, "host");
+  const manifest = declared();
+  const { "@takazudo/zfb": _runtime, ...dependencies } = manifest.devDependencies;
+  void _runtime;
+  await put(host, "package.json", JSON.stringify({ ...manifest, devDependencies: dependencies }));
+  const path = join(host, "pnpm-lock.yaml");
+  await writeFile(path, lock); // The repository's application importers are stale here.
+  const configured = await configurePackedHost(host, tarballs, packageManager);
+  expect(configured.pnpm).toEqual({ overrides: tarballs });
+  expect(await readFile(join(host, "pnpm-workspace.yaml"), "utf8")).toContain("hoist: false");
+  await writeFile(path, manager, { flag: "wx" });
+  expect(await readFile(path)).toEqual(Buffer.from(lock).subarray(0, 5198));
+  return { host, env, path };
+}
+
+async function archiveIntegrity(specifier: string) {
+  expect(specifier).toMatch(/^file:/u);
+  const bytes = await readFile(specifier.slice("file:".length));
+  return `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
+}
+
+async function assertOfflineResolution(
+  resolved: string, manager: string, host: string,
+  tarballs: Record<string, string>, packedIntegrity: Record<string, string>,
+) {
+  const { parseAllDocuments } = await import("yaml");
+  const documents = parseAllDocuments(resolved);
+  expect(documents).toHaveLength(2);
+  expect(documents.flatMap((doc) => doc.errors)).toEqual([]);
+  expect(documents.flatMap((doc) => doc.warnings)).toEqual([]);
+  const application = documents[1]!;
+  expect(Buffer.from(resolved.slice(0, application.range[0]))).toEqual(Buffer.from(manager));
+  const graph = application.toJS({ maxAliasCount: 0 });
+  expect(Object.keys(graph.importers)).toEqual(["."]);
+  for (const name of FIRST_PARTY) {
+    expect(await archiveIntegrity(tarballs[name]!)).toBe(packedIntegrity[name]);
+  }
+  // UI is an override only. Exactly the tool and contract are installed.
+  const devDependencies: Record<string, { specifier: string; version: string }> = {};
+  const packages: Record<string, unknown> = {};
+  for (const name of MANDATORY_FIRST_PARTY) {
+    const specifier = tarballs[name]!;
+    const archive = specifier.slice("file:".length);
+    const version = `file:${relative(host, archive).split(sep).join("/")}`;
+    const integrity = packedIntegrity[name]!;
+    devDependencies[name] = { specifier, version };
+    packages[`${name}@${version}`] = { resolution: { integrity, tarball: version }, version: "1.0.0" };
+  }
+  const tool = "zudo-composer";
+  const contract = "@zudo-composer/component-contract";
+  const contractRef = devDependencies[contract]!.version;
+  expect(graph.overrides).toStrictEqual(tarballs);
+  expect(graph.importers).toStrictEqual({ ".": { devDependencies } });
+  expect(graph.packages).toStrictEqual(packages);
+  expect(graph.snapshots).toStrictEqual({
+    [`${tool}@${devDependencies[tool]!.version}`]: { dependencies: { [contract]: contractRef } },
+    [`${contract}@${contractRef}`]: {},
+  });
+}
+
 describe("real bounded package/install and negative mechanics", () => {
-  it("resolves public ESM entries and the transitive import-only contract from exact offline tarballs", async () => {
-    const workspace = await temporary();
+  async function assertMissingTarball(name: string, tarballs: Record<string, string>) {
+    const fixture = await offlineFixture();
+    const { workspace } = fixture;
+    const archive = join(workspace, "missing.tgz");
+    const missing = { ...tarballs, [name]: `file:${archive}` };
+    const { host, env } = await offlineHost(fixture, missing);
+    const failure = await run(pnpm, ["install", "--offline", "--no-frozen-lockfile"], host, { env })
+      .then(() => { throw new Error(`Installed without ${name}`); },
+        (error: import("node:child_process").ExecException & { timedOut?: boolean }) => error);
+    expect(typeof failure.code === "number" && Number.isInteger(failure.code)).toBe(true);
+    expect(failure.code).not.toBe(0);
+    expect(failure.signal).toBeNull();
+    expect(failure.killed).toBe(false);
+    expect(failure.timedOut ?? false).toBe(false);
+    const output = [failure.stdout, failure.stderr].join("\n");
+    expect(output).toContain(`Could not install from "${archive}" as it does not exist.`);
+    expect(output).toContain(`Failed to resolve ${name}@file:${archive}`);
+  }
+
+  it("cannot replace a missing local tarball with manager lock records", async () => {
+    const { tarballs } = await packOfflineFixture(await offlineFixture());
+    // pnpm may resolve either direct dependency first. Leave only one archive missing per host.
+    await assertMissingTarball("zudo-composer", tarballs);
+    await assertMissingTarball("@zudo-composer/component-contract", tarballs);
+  });
+
+  async function packOfflineFixture(fixture: OfflineFixture) {
+    const { workspace, manager, cache } = fixture;
     const tarballs: Record<string, string> = {};
+    const packedIntegrity: Record<string, string> = {};
     for (const name of FIRST_PARTY) {
       const isTool = name === "zudo-composer";
-      const source = join(workspace, isTool ? "tool" : "contract");
+      const source = join(workspace, "sources", name);
+      await put(source, "pnpm-workspace.yaml", "packages: []\noffline: true\n");
+      await put(source, "pnpm-lock.yaml", manager);
       await put(source, "package.json", JSON.stringify({
         name, version: "1.0.0", type: "module", packageManager, files: [isTool ? "server" : "dist"],
         exports: isTool
@@ -273,21 +419,25 @@ describe("real bounded package/install and negative mechanics", () => {
         await put(source, "dist/fixtures.js", "export const fixture = true;\n");
         await put(source, "dist/fixtures.d.ts", "export declare const fixture: true;\n");
       }
-      tarballs[name] = await packPackage(source, join(workspace, "tarballs"));
+      tarballs[name] = await packPackage(source, join(workspace, "tarballs"), fixture.env);
+      packedIntegrity[name] = await archiveIntegrity(tarballs[name]);
+      expect(await readFile(join(source, "pnpm-lock.yaml"), "utf8")).toBe(manager);
+      expect((await tree(cache)).filter((path) => /(^|\/)metadata(-|\/|$)/u.test(path))).toEqual([]);
     }
-    const host = join(workspace, "host");
-    const manifest = declared();
-    const { "@takazudo/zfb": _runtime, ...dependencies } = manifest.devDependencies;
-    void _runtime;
-    await put(host, "package.json", JSON.stringify({ ...manifest, devDependencies: dependencies }));
-    await put(host, "pnpm-lock.yaml", "stale workspace lockfile");
-    const configured = await configurePackedHost(host, tarballs, packageManager);
-    expect(configured.pnpm).toEqual({ overrides: tarballs });
-    expect(await readFile(join(host, "pnpm-workspace.yaml"), "utf8")).toContain("hoist: false");
-    const env = isolatedEnvironment([repositoryRoot], { ...process.env, npm_config_registry: "http://127.0.0.1:1" });
+    return { tarballs, packedIntegrity };
+  }
+
+  it("resolves public ESM entries and the transitive import-only contract from exact offline tarballs", async () => {
+    const fixture = await offlineFixture();
+    const { manager } = fixture;
+    const { tarballs, packedIntegrity } = await packOfflineFixture(fixture);
+    const { host, env, path } = await offlineHost(fixture, tarballs);
     // Offline ensures this tiny probe cannot silently substitute registry packages.
     await run(pnpm, ["install", "--offline", "--no-frozen-lockfile"], host, { env });
+    const resolved = await readFile(path, "utf8");
+    await assertOfflineResolution(resolved, manager, host, tarballs, packedIntegrity);
     await run(pnpm, ["install", "--offline", "--frozen-lockfile"], host, { env });
+    expect(await readFile(path, "utf8")).toBe(resolved);
     const installed = await assertInstalledHost(host, env, [repositoryRoot]);
     expect(Object.keys(installed)).toEqual(MANDATORY_FIRST_PARTY);
     expect(installed["zudo-composer"]).toMatch(/\/server\/dev-server[.]mjs$/u);
@@ -312,16 +462,26 @@ describe("real bounded package/install and negative mechanics", () => {
   });
 
   it("repackages a broken files allowlist and fails an actual runtime import from that tarball", async () => {
-    const workspace = await temporary();
+    const { workspace, manager, cache, env } = await offlineFixture();
     const source = join(workspace, "tool");
-    await put(source, "package.json", JSON.stringify({ name: "zudo-composer", version: "1.0.0", packageManager, engines: { pnpm: packageManager.split("@")[1]!.split("+")[0] }, files: ["plugins"] }));
+    const engines = { pnpm: packageManager.split("@")[1]!.split("+")[0]! };
+    await put(source, "pnpm-workspace.yaml", "packages: []\noffline: true\n");
+    await put(source, "pnpm-lock.yaml", manager);
+    await put(source, "package.json", JSON.stringify({ name: "zudo-composer", version: "1.0.0", packageManager, engines, files: ["plugins"] }));
     await put(source, MISSING_RUNTIME, "export const root = true;");
     await put(source, "plugins/entry.mjs", "import './roots.mjs';");
-    const good = await packPackage(source, join(workspace, "tarballs"));
-    const broken = await packMissingRuntime(good, workspace);
+    const good = await packPackage(source, join(workspace, "tarballs"), env);
+    expect(await readFile(join(source, "pnpm-lock.yaml"), "utf8")).toBe(manager);
+    expect((await tree(cache)).filter((path) => /(^|\/)metadata(-|\/|$)/u.test(path))).toEqual([]);
+    const originalIntegrity = await archiveIntegrity(good);
+    const broken = await packMissingRuntime(good, workspace, { packageManager, manager, env });
+    expect((await tree(cache)).filter((path) => /(^|\/)metadata(-|\/|$)/u.test(path))).toEqual([]);
+    expect(await archiveIntegrity(good)).toBe(originalIntegrity);
+    expect(await archiveIntegrity(broken)).not.toBe(originalIntegrity);
     const installed = join(workspace, "installed");
     await mkdir(installed);
     await run("tar", ["-xzf", broken.slice(5), "-C", installed], workspace);
+    expect(JSON.parse(await readFile(join(installed, "package/package.json"), "utf8")).engines).toEqual(engines);
     await expect(run(process.execPath, [join(installed, "package/plugins/entry.mjs")], installed)).rejects.toThrow("roots.mjs");
     expect(await readFile(join(source, MISSING_RUNTIME), "utf8")).toBe("export const root = true;");
   });

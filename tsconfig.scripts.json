@@ -54,6 +54,7 @@
     "scripts/hosted-demo/static-server.mjs",
     "scripts/smoke-host-install.mjs",
     "scripts/verify-contract-install.mjs",
+    "scripts/verify-zfb-peers.mjs",
     "scripts/hosted-demo/artifact.mjs",
     "scripts/hosted-demo/doc-site-artifact.mjs",
     "scripts/hosted-demo/doc-site-artifact.test.ts",

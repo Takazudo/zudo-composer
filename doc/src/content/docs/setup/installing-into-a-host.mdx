@@ -31,7 +31,7 @@ There is no stable npm release yet. Install the tool and the component
 contract from exact Git commits:
 
 ```sh
-pnpm add -D \
+pnpm add -D --save-exact "@takazudo/zfb@10.2.1" \
   "zudo-composer@git+https://github.com/Takazudo/zudo-composer.git#<commit>" \
   "@zudo-composer/component-contract@git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0"
 ```
@@ -60,11 +60,14 @@ instance. The host's `defineComponent` calls therefore use the same package
 instance and API version as the installed tool. Install the contract explicitly
 alongside `zudo-composer`, rather than relying on a transitive copy.
 
-`@takazudo/zfb` is the tool's other peer dependency, pinned exactly (currently
-`10.1.0`). The tool and every component pack run on the zudo-react runtime
-inside it (`@takazudo/zfb/zudo-react`), so the host installs that one version
-directly and exactly one copy loads. Tailwind remains tool-supplied; the host
-owns its CSS entry and Tailwind `@source` declaration.
+Composer accepts exactly `10.1.0`, `10.2.0` or `10.2.1` of its other peer, `@takazudo/zfb`.
+New projects use `10.2.1`, which the current `@zudo-composer/ui` pack requires.
+If your own pack supports an earlier listed version, you can keep that
+version in the install command. Pin one version directly so the pack and
+Composer share one copy of `@takazudo/zfb/zudo-react`.
+
+Composer supplies Tailwind. The host owns its CSS entry and Tailwind
+`@source` declaration.
 
 ### Why Vite is a runtime dependency
 

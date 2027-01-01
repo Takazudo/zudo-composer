@@ -18,10 +18,10 @@ const manifest = {
     "zudo-composer": `git+https://github.com/Takazudo/zudo-composer.git#${sha}`,
     "@zudo-composer/component-contract": "git+https://github.com/Takazudo/zudo-composer.git#c0b452da075b66757c60bd0d721a47062d4354d0",
     // The tool's ZFB peer on exactly this zudo-react runtime. The renderer's engine
-    // stack is the ZFB 10.1.0 family: zudo-sg 0.16.5 peers ZFB ^10.1.0, zdtp ^0.11.5, Doc ^19.2.0
+    // stack uses ZFB 10.2.1: zudo-sg 0.16.5 peers ZFB ^10.1.0, zdtp ^0.11.5, Doc ^19.2.0
     // and five CodeMirror packages; Doc 19.2.0 requires ZFB/runtime ^10.1.0 and zod, so strict
     // peers pin each exactly.
-    "@takazudo/zfb": "10.1.0", "@takazudo/zfb-runtime": "10.1.0",
+    "@takazudo/zfb": "10.2.1", "@takazudo/zfb-runtime": "10.2.1", "@takazudo/zfb-md-wasm": "10.2.1",
     "@takazudo/zudo-sg": "0.16.5", "@takazudo/zdtp": "0.11.5", "@takazudo/zudo-doc": "19.2.0", zod: "4.6.7",
     "@codemirror/commands": "6.11.2", "@codemirror/lang-markdown": "6.5.3", "@codemirror/language": "6.13.1",
     "@codemirror/state": "6.7.6", "@codemirror/view": "6.44.2",

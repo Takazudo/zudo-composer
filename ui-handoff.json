@@ -2,6 +2,6 @@
   "packageName": "@zudo-composer/ui",
   "sourcePath": "packages/ui",
   "packageBranch": "package/ui-v1",
-  "packageCommit": "373f46d7968144dffa2fa0cc9213d77a7b8ee679",
-  "rootGitSpec": "git+https://github.com/Takazudo/zudo-composer.git#373f46d7968144dffa2fa0cc9213d77a7b8ee679"
+  "packageCommit": "18b3b42b8159bfb12c36492cc82bdd58e36fd978",
+  "rootGitSpec": "git+https://github.com/Takazudo/zudo-composer.git#18b3b42b8159bfb12c36492cc82bdd58e36fd978"
 }

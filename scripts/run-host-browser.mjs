@@ -19,7 +19,7 @@ import { UI_PACK } from "./ui-pack-identity.mjs";
 
 /** @typedef {import("node:child_process").SpawnOptions} SpawnOptions */
 /** @typedef {{status: number | null, signal: NodeJS.Signals | null, stdout: string, stderr: string}} RunResult */
-/** @typedef {{devDependencies: Record<string, string>, peerDependencies: Record<string, string>}} PackageManifest */
+/** @typedef {{devDependencies: Record<string, string>}} PackageManifest */
 
 const root = resolve(import.meta.dirname, "..");
 const HOST_PACKAGE = "zudo-composer-host-browser-fixture";
@@ -89,7 +89,7 @@ function createHostFixture(parent) {
     devDependencies: {
       "zudo-composer": "workspace:*",
       [packPackage]: manifest.devDependencies[packPackage],
-      "@takazudo/zfb": manifest.peerDependencies["@takazudo/zfb"],
+      "@takazudo/zfb": manifest.devDependencies["@takazudo/zfb"],
     },
   }, null, 2)}\n`);
   return hostRoot;

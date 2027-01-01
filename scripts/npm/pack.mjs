@@ -24,8 +24,8 @@ creator.name = "@takazudo/create-zudo-composer";
 tool.version = creator.version = stable(policy.version);
 tool.dependencies[key] = `npm:${contract.name}@${contract.version}`;
 delete tool.peerDependencies[key];
-creator.dependencies = { [runtime]: `npm:${tool.name}@${tool.version}`, ...tool.peerDependencies };
-tool.devDependencies = Object.fromEntries(["@typescript/native", "vitest", "@types/node"].map(k => [k, tool.devDependencies[k]]));
+creator.dependencies = { [runtime]: `npm:${tool.name}@${tool.version}`, ...tool.peerDependencies, "@takazudo/zfb": tool.devDependencies["@takazudo/zfb"] };
+tool.devDependencies = Object.fromEntries(["@typescript/native", "vitest", "@types/node", "@takazudo/zfb"].map(k => [k, tool.devDependencies[k]]));
 delete contract.devDependencies;
 function run(cmd, args, cwd = ".") { return execFileSync(cmd, args, { cwd, encoding: "utf8" }).trim(); }
 const pack = (cwd, args) => JSON.parse(run("npm", ["pack", "--offline", "--ignore-scripts", "--json", ...args], cwd))[0];
