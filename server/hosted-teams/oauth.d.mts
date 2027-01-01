@@ -1,8 +1,7 @@
 declare const TEAM_ROLES: readonly ["admin", "member", "revoked"];
 type TeamRole = (typeof TEAM_ROLES)[number];
 type ActiveRole = Exclude<TeamRole, "revoked">;
-/** OAuth app scopes; `propose` is the remote MCP propose profile. */
-declare const APP_SCOPES: readonly ["read", "propose", "publish"];
+declare const APP_SCOPES: readonly ["read", "propose", "publish", "mcp:read", "mcp:propose", "mcp:edit", "mcp:bulk", "mcp:lifecycle", "mcp:assets", "mcp:publish", "mcp:audit"];
 type AppScope = (typeof APP_SCOPES)[number];
 
 /** Shown next to each scope on the consent page and in Connected apps. */
@@ -13,6 +12,10 @@ declare const OAUTH_SCOPE_DESCRIPTIONS: Readonly<Record<AppScope, string>>;
  */
 interface OAuthConsentView {
     action: string;
+    authoring?: {
+        environment: string;
+        returnHost: string;
+    };
     client: {
         id: string;
     };
@@ -139,6 +142,7 @@ declare const OAUTH_REPLAY_GRACE_SECONDS = 60;
 declare const READ_CREDENTIAL_PREFIX = "zcb_";
 /** A protected resource of one project: an exact path on AUTH_ORIGIN and the scopes it understands. */
 interface OAuthResource {
+    authoringEnvironment?: string;
     path: string;
     projectId: string;
     scopes: readonly AppScope[];
@@ -162,7 +166,7 @@ interface OAuthServer {
     handle(request: Request, env: HostedTeamsEnv): Promise<Response | null>;
 }
 /** RFC 8414 metadata for this installation. */
-declare function oauthAuthorizationServerMetadata(env: Pick<HostedTeamsEnv, "AUTH_ORIGIN">): Record<string, unknown>;
+declare function oauthAuthorizationServerMetadata(env: Pick<HostedTeamsEnv, "AUTH_ORIGIN">, resources?: readonly OAuthResource[]): Record<string, unknown>;
 /** RFC 9728 metadata for one protected resource. */
 declare function oauthProtectedResourceMetadata(env: Pick<HostedTeamsEnv, "AUTH_ORIGIN">, resource: OAuthResource): Record<string, unknown>;
 /** `WWW-Authenticate` for a protected resource path (RFC 6750 + RFC 9728 `resource_metadata`). */

@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen, settle, settleTasks, waitFor } from
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../App";
 import { notifyRouteSelection } from "../route-intents";
-import type { ProductionProviderIntegration } from "../provider-integration";
+import { initializeHostedEditorLocale } from "../editor-locale";
+import { ProviderIntegrationError, type ProductionProviderIntegration } from "../provider-integration";
 import { createWorkspaceSaveRegistry } from "../workspace-sessions";
 import { activeComponentProvider } from "../../features/composer/active-pack";
 import { Studio, type StudioProps } from "../studio/studio";
@@ -118,6 +119,38 @@ describe("application workspace lifetime", () => {
     await screen.findByRole("heading", { name: "This link does not work" });
     expect(Studio).not.toHaveBeenCalled();
   });
+  it.each(["absent", "invalid", "storage"] as const)("keeps Japanese labels through a %s opening failure and retry", async (reason) => {
+    const labels = initializeHostedEditorLocale(document.implementation.createHTMLDocument().documentElement, "ja-JP");
+    const integration = workspace();
+    let fail!: (error: Error) => void;
+    integration.initialization.initialize.mockReturnValueOnce(new Promise<{ status: string }>((_, reject) => { fail = reject; }));
+    const failure = (message: string) => reason === "storage" ? new Error(message)
+      : new ProviderIntegrationError("source", message, true, { sourceReason: reason });
+    integration.initialization.retry.mockRejectedValueOnce(failure("Host diagnostic B"));
+    render(<App labels={labels} integration={integration as unknown as ProductionProviderIntegration} />);
+    expect(await screen.findByText(labels.opening)).toHaveAttribute("role", "status");
+    expect(labels.opening).not.toBe("Opening the project…");
+    fail(failure("Host diagnostic A"));
+    const problem = labels.openingProblems[reason];
+    await screen.findByRole("heading", { name: problem.title });
+    expect(screen.getByText(problem.text)).toBeInTheDocument();
+    if (reason === "absent") expect(screen.queryByText("Host diagnostic A")).toBeNull();
+    else expect(screen.getByRole("alert").textContent).toBe("Host diagnostic A");
+    const replace = screen.queryByRole("button", { name: labels.openFreshCopy });
+    if (reason === "storage") {
+      expect(replace).toBeInTheDocument();
+      expect(screen.getByText(labels.freshCopyHelp)).toBeInTheDocument();
+    } else expect(replace).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: labels.retry }));
+    await settleTasks();
+    expect(integration.initialization.retry).toHaveBeenCalledOnce();
+    expect(screen.getByRole("heading", { name: problem.title })).toBeInTheDocument();
+    if (reason === "absent") expect(screen.queryByText("Host diagnostic B")).toBeNull();
+    else expect(screen.getByRole("alert").textContent).toBe("Host diagnostic B");
+    fireEvent.click(screen.getByRole("button", { name: labels.retry }));
+    await screen.findByRole("heading", { name: "Workspace one" });
+    expect(integration.workspace.reset).not.toHaveBeenCalled();
+  });
   it("shows only a loading status while a healthy workspace is still opening", async () => {
     const integration = workspace(); let open!: () => void;
     integration.initialization.initialize.mockReturnValue(new Promise((resolve) => { open = () => resolve({ status: "ready" }); }) as never);
@@ -131,6 +164,7 @@ describe("application workspace lifetime", () => {
     const integration = workspace(); integration.initialization.initialize.mockResolvedValue({ status: "error", error: new Error("Reset required") } as never);
     render(<App integration={integration as unknown as ProductionProviderIntegration} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Reset required"); expect(integration.workspace.reset).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "The project could not be opened" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(integration.initialization.retry).toHaveBeenCalledOnce());
     await screen.findByRole("heading", { name: "Workspace one" }); expect(integration.workspace.reset).not.toHaveBeenCalled();

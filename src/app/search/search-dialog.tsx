@@ -12,7 +12,7 @@ import { selects } from "../studio/select-link";
 import type { SiteData } from "../studio/site-data";
 import { contentHref, pageHref, ruleHref } from "../studio/studio-route";
 import { commandMatches, paletteCommands } from "../command-registry";
-import { DESTINATIONS } from "../destinations";
+import { DESTINATIONS, type Destination } from "../destinations";
 import { formatIntent } from "../route-intents";
 import "./search.css";
 
@@ -21,6 +21,7 @@ const FIRST_ENTRIES = 5;
 
 export interface SearchDialogProps {
   site: SiteData;
+  destinations?: readonly Destination[];
   /** Offers only pages, to change what the preview shows. */
   pagesOnly?: boolean;
   /** The page whose Entries are offered before anything is typed; the home page when none was open yet. */
@@ -33,7 +34,7 @@ export interface SearchDialogProps {
 }
 
 /** Finds a page, an Entry or an action from anywhere in the editor. */
-export function SearchDialog({ site, pagesOnly = false, page = null, navigate, openPage, openEntry, onClose }: SearchDialogProps): Child {
+export function SearchDialog({ site, destinations = DESTINATIONS, pagesOnly = false, page = null, navigate, openPage, openEntry, onClose }: SearchDialogProps): Child {
   site.start();
   const input: Ref<HTMLInputElement> = { current: null };
   const listRef: Ref<HTMLDivElement> = { current: null };
@@ -78,7 +79,7 @@ export function SearchDialog({ site, pagesOnly = false, page = null, navigate, o
       label: record.document.name, kind: "Composition", href: formatIntent({ route: "composer", providerId: provider.id, compositionId: record.id }),
     })));
     return [
-      ...DESTINATIONS.map(({ label, href }) => ({ label, href, kind: "Workspace" })),
+      ...destinations.map(({ label, href }) => ({ label, href, kind: "Workspace" })),
       ...(at?.types ?? []).map((type) => ({ label: type.name, kind: "Content type", href: contentHref(type) })), ...views, ...compositions,
       ...(rules.value ?? []).map(({ key, name }) => ({ label: name, kind: "Content rule", href: ruleHref(key) })),
     ].filter((item) => `${item.label} ${item.kind}`.toLocaleLowerCase().includes(text.value));

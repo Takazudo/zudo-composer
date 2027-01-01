@@ -12,7 +12,7 @@ import {
 } from "./oauth-views";
 import { projectRole, type TeamsResult } from "./projects";
 import { clientFor, parseClientRegistry, type TeamsAppClient } from "./registry";
-import { APP_SCOPES, grantableScopes, type ActiveRole, type AppScope } from "./roles";
+import { APP_SCOPES, LEGACY_SCOPES, grantableScopes, type ActiveRole, type AppScope } from "./roles";
 import { resolveIdentity } from "./session";
 import type { HostedTeamsEnv, TeamsD1Database } from "./types";
 
@@ -29,7 +29,7 @@ export const OAUTH_REPLAY_GRACE_SECONDS = 60;
 export const READ_CREDENTIAL_PREFIX = "zcb_";
 
 /** A protected resource of one project: an exact path on AUTH_ORIGIN and the scopes it understands. */
-export interface OAuthResource { path: string; projectId: string; scopes: readonly AppScope[] }
+export interface OAuthResource { authoringEnvironment?: string; path: string; projectId: string; scopes: readonly AppScope[] }
 export interface OAuthServerOptions {
   resources: readonly OAuthResource[];
   /** Same-origin sign-in page; a signed-out person is sent to `<signInPath>?back=<authorization URL path>`. Default `/signin`. */
@@ -123,13 +123,13 @@ async function readForm(request: Request, unique: boolean): Promise<URLSearchPar
 }
 
 /** RFC 8414 metadata for this installation. */
-export function oauthAuthorizationServerMetadata(env: Pick<HostedTeamsEnv, "AUTH_ORIGIN">): Record<string, unknown> {
+export function oauthAuthorizationServerMetadata(env: Pick<HostedTeamsEnv, "AUTH_ORIGIN">, resources: readonly OAuthResource[] = []): Record<string, unknown> {
   const issuer = env.AUTH_ORIGIN;
   return {
     issuer, authorization_endpoint: issuer + OAUTH_AUTHORIZE_PATH, token_endpoint: issuer + OAUTH_TOKEN_PATH, revocation_endpoint: issuer + OAUTH_REVOKE_PATH,
     response_types_supported: ["code"], response_modes_supported: ["query"], grant_types_supported: ["authorization_code", "refresh_token"],
     code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["none"], revocation_endpoint_auth_methods_supported: ["none"],
-    scopes_supported: [...APP_SCOPES], authorization_response_iss_parameter_supported: true,
+    scopes_supported: [...LEGACY_SCOPES, ...APP_SCOPES.filter(s => s.startsWith("mcp:") && resources.some(r => r.scopes.includes(s)))], authorization_response_iss_parameter_supported: true,
   };
 }
 /** RFC 9728 metadata for one protected resource. */
@@ -142,9 +142,12 @@ export function bearerChallenge(env: Pick<HostedTeamsEnv, "AUTH_ORIGIN">, resour
 }
 
 export function createOAuthServer(options: OAuthServerOptions): OAuthServer {
-  const resources = Object.freeze(options.resources.map(resource => Object.freeze({ path: resource.path, projectId: resource.projectId, scopes: Object.freeze(APP_SCOPES.filter(scope => resource.scopes.includes(scope))) })));
+  const resources = Object.freeze(options.resources.map(resource => Object.freeze({ authoringEnvironment: resource.authoringEnvironment, path: resource.path, projectId: resource.projectId, scopes: Object.freeze(APP_SCOPES.filter(scope => resource.scopes.includes(scope))) })));
   if (!resources.length || new Set(resources.map(resource => resource.path)).size !== resources.length) throw new TypeError("OAuth resources must be a non-empty list of distinct paths.");
   for (const [index, resource] of resources.entries()) {
+    const authoring = resource.authoringEnvironment !== undefined;
+    if ((authoring && (!resource.authoringEnvironment?.trim() || resource.path === "/mcp")) ||
+      resource.scopes.some(scope => scope.startsWith("mcp:") !== authoring)) throw new TypeError("Use a separate named environment for authoring scopes.");
     if (!validPath(resource.path) || resource.path === "/" || !validProjectId(resource.projectId) || !resource.scopes.length || resource.scopes.length !== options.resources[index]!.scopes.length)
       throw new TypeError(`Invalid OAuth resource ${JSON.stringify(options.resources[index])}.`);
   }
@@ -177,10 +180,10 @@ export function createOAuthServer(options: OAuthServerOptions): OAuthServer {
     const fail = (error: string) => toClient({ error, state });
     if (params.get("response_type") !== "code") return fail("unsupported_response_type");
     if (params.get("code_challenge_method") !== "S256" || !/^[A-Za-z0-9_-]{43}$/.test(params.get("code_challenge") ?? "")) return fail("invalid_request");
-    const asked = (params.get("scope") ?? client.scopes.join(" ")).split(" ").filter(scope => scope && scope !== "offline_access");
+    const asked = (params.get("scope") ?? (client.resource ? "mcp:read" : client.scopes.join(" "))).split(" ").filter(scope => scope && scope !== "offline_access");
     if (new Set(asked).size !== asked.length || !subset(asked, client.scopes)) return fail("invalid_scope");
     const resource = resources.find(candidate => env.AUTH_ORIGIN + candidate.path === params.get("resource") && candidate.projectId === client.project);
-    if (!resource) return fail("invalid_target");
+    if (!resource || (client.resource && resource.path !== client.resource)) return fail("invalid_target");
     const offered = resource.scopes.filter(scope => asked.includes(scope));
     if (!offered.length) return fail("invalid_scope");
 
@@ -195,6 +198,7 @@ export function createOAuthServer(options: OAuthServerOptions): OAuthServer {
     const project = await env.DB.prepare("SELECT name FROM team_projects WHERE id=?").bind(client.project).first<{ name: string }>();
     const view = (message?: string): OAuthConsentView => ({ action: url.pathname + url.search, client: { id: client.id }, project: { id: client.project, name: project?.name ?? client.project },
       person: { name: identity.name, email: identity.email }, resource: env.AUTH_ORIGIN + resource.path,
+      ...(resource.authoringEnvironment ? { authoring: { environment: resource.authoringEnvironment, returnHost: new URL(redirectUri).host } } : {}),
       scopes: grantable.map(scope => ({ scope, description: OAUTH_SCOPE_DESCRIPTIONS[scope] })), ...(message ? { message } : {}), ...(stylesheet ? { stylesheet } : {}) });
     const formAction = [new URL(redirectUri).origin];
     if (request.method === "GET") return pageResponse(200, consentView(view(), request), formAction);
@@ -238,11 +242,11 @@ export function createOAuthServer(options: OAuthServerOptions): OAuthServer {
         if (request.method !== "GET" && request.method !== "HEAD") return json(405, { error: "method_not_allowed" }, { ...CORS, Allow: "GET, HEAD" });
         const resource = isResourceMetadata ? resources.find(candidate => OAUTH_RESOURCE_METADATA_PATH + candidate.path === path) : null;
         if (isResourceMetadata && !resource) return json(404, { error: "not_found" }, CORS);
-        const body = resource ? oauthProtectedResourceMetadata(env, resource) : oauthAuthorizationServerMetadata(env);
+        const body = resource ? oauthProtectedResourceMetadata(env, resource) : oauthAuthorizationServerMetadata(env, resources);
         // Public metadata: cacheable briefly, readable from any origin (no credentials involved).
         return new Response(request.method === "HEAD" ? null : JSON.stringify(body), { status: 200, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff" } });
       }
-      if (path === OAUTH_TOKEN_PATH) return token(request, env);
+      if (path === OAUTH_TOKEN_PATH) return token(request, env, resources);
       if (path === OAUTH_REVOKE_PATH) return revoke(request, env);
       if (path === OAUTH_AUTHORIZE_PATH) return authorize(request, env, url);
       return connections(request, env);
@@ -302,7 +306,7 @@ function insertPair(db: TeamsD1Database, grant: string, tokens: Awaited<ReturnTy
     kind === "access" ? tokens.accessExpires : grantExpires));
 }
 
-async function token(request: Request, env: HostedTeamsEnv): Promise<Response> {
+async function token(request: Request, env: HostedTeamsEnv, resources: readonly OAuthResource[]): Promise<Response> {
   if (request.method === "OPTIONS") return preflight("POST");
   if (request.method !== "POST") return json(405, { error: "invalid_request" }, { ...CORS, Allow: "POST" });
   // Public clients only: a client credential in a header is refused, and cookies are never read here.
@@ -313,6 +317,11 @@ async function token(request: Request, env: HostedTeamsEnv): Promise<Response> {
   if (!validSecret(env.AUTH_SECRET) || !validAuthOrigin(env.AUTH_ORIGIN)) return tokenError("temporarily_unavailable", 503);
   const clients = parseClientRegistry(env.APP_CLIENTS);
   if (!clients) return tokenError("temporarily_unavailable", 503);
+  for (const client of clients) {
+    if (!client.resource) continue;
+    const current = resources.find(r => r.path === client.resource && r.projectId === client.project);
+    client.scopes = client.scopes.filter(scope => current?.scopes.includes(scope));
+  }
   const grantType = params.get("grant_type");
   if (grantType === "authorization_code") return exchangeCode(env, clients, params);
   if (grantType === "refresh_token") return refresh(env, clients, params);
@@ -336,7 +345,7 @@ async function exchangeCode(env: HostedTeamsEnv, clients: readonly TeamsAppClien
   const at = now();
   if (!grant || !client || client.id !== grant.client_id || row.redirect !== redirectUri || row.expires <= at
     || !grantClient(clients, grant) || !usableRole(grant.role, grant.scopes)) return tokenError("invalid_grant");
-  if (resource === null || resource !== row.resource) return tokenError("invalid_target");
+  if (resource === null || resource !== row.resource || (client.resource && resource !== env.AUTH_ORIGIN + client.resource)) return tokenError("invalid_target");
   if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) || !await timingSafeEqual(await pkceChallenge(verifier), row.challenge)) return tokenError("invalid_grant");
   // Single use: a second presentation that passes every check means the code and its verifier leaked, so the connection
   // it started is revoked (RFC 6749 §4.1.2).
@@ -368,7 +377,8 @@ async function refresh(env: HostedTeamsEnv, clients: readonly TeamsAppClient[], 
     .first<{ resource: string | null; rotated: number | null }>();
   // A genuine refresh token of this connection that is no longer stored was rotated and pruned long ago: reuse.
   if (!row) { await revokeGrant(db, grant.id, "refresh-reuse-revoked"); return tokenError("invalid_grant"); }
-  if (resource !== null && resource !== row.resource) return tokenError("invalid_target");
+  const bound = grantClient(clients, grant)?.resource;
+  if ((bound && row.resource !== env.AUTH_ORIGIN + bound) || (resource !== null && resource !== row.resource)) return tokenError("invalid_target");
   const next = await pair(env, grant.id, parsed.turn + 1, grant.scopes, at, grant.expires);
   const presentedDigest = await sha256Hex(presented);
   if (row.rotated === null) {
@@ -479,7 +489,8 @@ export async function resolveBearer(request: Request, env: HostedTeamsEnv, requi
   const clients = parseClientRegistry(env.APP_CLIENTS) ?? [];
   if (!row || row.projectId !== requirement.projectId || row.resource !== env.AUTH_ORIGIN + requirement.resource) return refuse("invalid_token");
   const client = clients.find(candidate => candidate.id === row.clientId && candidate.project === row.projectId);
-  if (!client) return refuse("invalid_token");
+  if (!client || (client.resource && (client.resource !== requirement.resource || new URL(request.url).origin !== env.AUTH_ORIGIN ||
+    new URL(request.url).pathname !== client.resource))) return refuse("invalid_token");
   const role = row.role as ActiveRole;
   // The first accepted presentation is recorded once; the refresh replay grace never repeats a pair whose access token was used.
   const markUsed = db.prepare("INSERT OR IGNORE INTO team_oauth_token_uses(digest,first_used) VALUES(?1,?2)").bind(digest, at);

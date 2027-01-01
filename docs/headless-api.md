@@ -234,3 +234,13 @@ and read-credential revocation.
   tracked in [#1147](https://github.com/Takazudo/zudo-composer/issues/1147).
 - **Real deployment** (D3) and conformance against a third-party MCP client.
   The proofs use a minimal JSON-RPC and OAuth client over `fetch`.
+
+### Separate hosted authoring resource
+
+The existing `/mcp` profile retains its read and proposal contract. A host that
+needs the editor's saved state can opt into the separate
+[hosted authoring profile](hosted-authoring.md#opt-in-mcp-authoring) under
+development. Its audience, registrations, permissions and operation ledger are
+independent. Authoring requests cannot select their own storage, identity or
+project. The browser review route accepts only the current human session and
+does not accept an app bearer.

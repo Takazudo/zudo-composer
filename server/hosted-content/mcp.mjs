@@ -131,7 +131,7 @@ function createStreamableHttpMcpHandler(options) {
 			error: "not-acceptable",
 			message: "Accept must list application/json and text/event-stream"
 		});
-		if (!/^application\/json\b/.test(request.headers.get("content-type") ?? "")) return json(415, {
+		if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") return json(415, {
 			error: "unsupported-media-type",
 			message: "Send application/json"
 		});
@@ -145,8 +145,29 @@ function createStreamableHttpMcpHandler(options) {
 			error: "unauthorized",
 			message: "A valid bearer credential is required"
 		}, { "www-authenticate": challengeFor(request) });
-		const text = await request.text();
-		if (new TextEncoder().encode(text).length > maxBody) return rpcError(-32600, "Request exceeds size limit", 413);
+		const tooLarge = () => rpcError(-32600, "Request exceeds size limit", 413);
+		if (Number(request.headers.get("content-length")) > maxBody) return tooLarge();
+		let text = "";
+		const reader = request.body?.getReader();
+		if (reader) {
+			const decoder = new TextDecoder("utf-8", { fatal: true });
+			let bytes = 0;
+			try {
+				for (;;) {
+					const { value, done } = await reader.read();
+					if (done) break;
+					bytes += value.byteLength;
+					if (bytes > maxBody) {
+						await reader.cancel().catch(() => void 0);
+						return tooLarge();
+					}
+					text += decoder.decode(value, { stream: true });
+				}
+				text += decoder.decode();
+			} catch {
+				return rpcError(-32700, "Parse error", 400);
+			}
+		}
 		let message;
 		try {
 			message = JSON.parse(text);
@@ -162,6 +183,14 @@ function createStreamableHttpMcpHandler(options) {
 			session: () => options.session(grant, { protocolVersion: version ?? "2025-03-26" })
 		}).receive(message);
 		if (receipt.kind === "accepted") return json(202, null);
+		if (options.authoring) {
+			const body = receipt.response;
+			if ("result" in body && record(body.result)) {
+				const result = body.result.structuredContent;
+				if (record(result) && result.ok === false && record(result.error) && result.error.code === "access_denied") return json(403, body, { "www-authenticate": challengeFor(request) + ", error=\"insufficient_scope\"" });
+			}
+			if (new TextEncoder().encode(JSON.stringify(body)).byteLength > 262144) return rpcError(-32603, "Response exceeds size limit", 413);
+		}
 		return json(receipt.invalid ? 400 : 200, receipt.response);
 	};
 }

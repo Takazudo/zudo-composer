@@ -6,6 +6,8 @@ export const OPTIMIZE_DEPS_EXCLUDE: readonly string[];
 export function loadHostConfig(workspaceRoot: string, env?: Record<string, string | undefined>): Promise<ResolvedComposerConfig>;
 
 export interface ComposerDevServerOptions {
+  /** Resolve the current host session and authorize each local admin page operation. */
+  adminPageService?: import("zudo-composer/config").AdminPageService;
   /** Host trash authority. Defaults to `localTrashAuthorizer`: one workspace, and no host file names the asset. */
   authorizeTrash?: import("zudo-composer/authoring").SourceTrashHost["authorizeTrash"];
   /** Trusted source-owned policy. Recovery is checked on the server at each save. */

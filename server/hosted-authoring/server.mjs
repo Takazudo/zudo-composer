@@ -1,6 +1,107 @@
 import { parser } from "@lezer/markdown";
 import { z } from "zod";
 import { ContractValidationError, RESERVED_PERSISTED_KEYS, componentPackManifestSchema, validateFieldValue } from "@zudo-composer/component-contract";
+// src/shared/admin-page-access.ts
+/** The local transport and hosted membership guard run before this common authorization step. */
+async function adminPageResponse(pages, service, request, data, memberId) {
+	const denied = {
+		status: 403,
+		body: { error: "Access denied" }
+	};
+	if (!service || !data || typeof data !== "object") return denied;
+	const { pageId, operation, input, actorId, projectId } = data;
+	const page = pages.find((item) => item.id === pageId);
+	if (!page || operation !== null && (typeof operation !== "string" || !/^[a-z][a-z0-9.-]{0,63}$/.test(operation))) return denied;
+	try {
+		const access = await service.authorize(request, pageId, operation);
+		if (!access || !access.actorId || !access.projectId || !Array.isArray(access.grants) || memberId !== void 0 && memberId !== access.actorId || !page.permissions.every((grant) => access.grants.includes(grant))) return denied;
+		if (operation === null) {
+			const { actorId, projectId, grants, locale } = access;
+			return {
+				status: 200,
+				body: {
+					actorId,
+					projectId,
+					grants,
+					locale
+				}
+			};
+		}
+		if (access.actorId !== actorId || access.projectId !== projectId || !access.execute) return denied;
+		return {
+			status: 200,
+			body: { value: await access.execute(input) }
+		};
+	} catch {
+		return {
+			status: 503,
+			body: { error: "Page operation failed" }
+		};
+	}
+}
+// src/shared/admin-pages.ts
+/** Only reviewed host configuration supplies these values. No record or URL selects an import. */
+var ADMIN_PAGE_ICONS = [
+	"files",
+	"folder",
+	"layers",
+	"list",
+	"network",
+	"image",
+	"file-text",
+	"house"
+];
+function insidePage(pathname, prefix) {
+	return pathname === prefix || pathname.startsWith(prefix + "/");
+}
+var builtins = [
+	"sitemapper",
+	"content",
+	"assets",
+	"composer",
+	"mapping"
+];
+var reserved = /* @__PURE__ */ new Set([
+	...builtins,
+	"site",
+	"website-preview",
+	"uploaded-assets",
+	"api",
+	"src",
+	"node_modules"
+]);
+var slug = /^[a-z][a-z0-9-]{0,63}$/;
+var publicModule = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*(?:\/[A-Za-z0-9][A-Za-z0-9._~-]*)*$/;
+function invalid$1(reason) {
+	throw new Error("zudo-composer config: adminPages " + reason);
+}
+/** Allow a final slash only. Reject alternate encodings, dot segments and URL syntax outright. */
+function parseAdminPages(input) {
+	if (input === void 0) return [];
+	if (!Array.isArray(input)) invalid$1("must be an array.");
+	const pages = [];
+	for (const item of input) {
+		if (!item || typeof item !== "object" || Array.isArray(item)) invalid$1("requires page objects.");
+		const { id, label, icon, prefix: raw, module, permissions } = item;
+		if (typeof id !== "string" || !slug.test(id) || builtins.includes(id) || pages.some((page) => page.id === id)) invalid$1("requires unique, non-reserved ids.");
+		if (typeof label !== "string" || !label.trim() || label.length > 80 || !ADMIN_PAGE_ICONS.includes(icon)) invalid$1("requires a label and supported icon for " + id);
+		if (typeof raw !== "string" || !raw.startsWith("/")) invalid$1("requires an absolute prefix for " + id);
+		const prefix = raw.replace(/\/$/, "");
+		const parts = prefix.slice(1).split("/");
+		if (!parts.every((part) => slug.test(part)) || reserved.has(parts[0]) || pages.some((page) => insidePage(prefix, page.prefix) || insidePage(page.prefix, prefix))) invalid$1("has a reserved, invalid or overlapping prefix for " + id);
+		if (typeof module !== "string" || !publicModule.test(module) || module.split("/").includes("src")) invalid$1("requires a public module for " + id);
+		if (!Array.isArray(permissions) || !permissions.length || ![...permissions].every((value) => typeof value === "string" && /^[a-z][a-z0-9._:-]{0,127}$/.test(value))) invalid$1("requires named permissions for " + id);
+		pages.push({
+			id,
+			label: label.trim(),
+			icon,
+			prefix,
+			module,
+			permissions: [...permissions]
+		});
+	}
+	return pages;
+}
 // src/content/model/types.ts
 var CONTENT_FIELD_KINDS = [
 	"text",
@@ -704,7 +805,7 @@ function incompleteEntriesMessage(lead, diagnostics) {
 }
 // src/hosted-content/validation.ts
 var token = z.string().min(1).max(256);
-var ref$1 = z.object({
+var ref$3 = z.object({
 	providerId: token,
 	modelId: token,
 	recordId: token
@@ -725,7 +826,7 @@ var json$2 = z.lazy(() => z.union([
 	z.array(json$2).max(1e3),
 	z.record(z.string().min(1).max(256), json$2)
 ]));
-var values = z.record(token, json$2);
+var values$1 = z.record(token, json$2);
 var base$1 = {
 	operationKey: token,
 	expected
@@ -734,29 +835,29 @@ z.discriminatedUnion("kind", [
 	z.object({
 		...base$1,
 		kind: z.literal("set-fields"),
-		entry: ref$1,
-		values,
+		entry: ref$3,
+		values: values$1,
 		clear: z.array(token).max(200)
 	}).strict(),
 	z.object({
 		...base$1,
 		kind: z.literal("create-entry"),
 		collectionId: token,
-		values,
-		before: ref$1.nullable()
+		values: values$1,
+		before: ref$3.nullable()
 	}).strict(),
 	z.object({
 		...base$1,
 		kind: z.literal("add-entry"),
 		collectionId: token,
-		entry: ref$1,
-		before: ref$1.nullable()
+		entry: ref$3,
+		before: ref$3.nullable()
 	}).strict(),
 	z.object({
 		...base$1,
 		kind: z.literal("reorder"),
 		collectionId: token,
-		entries: z.array(ref$1).max(1e3)
+		entries: z.array(ref$3).max(1e3)
 	}).strict(),
 	z.object({
 		...base$1,
@@ -770,49 +871,49 @@ z.discriminatedUnion("kind", [
 	z.object({
 		...base$1,
 		kind: z.literal("restore-revision"),
-		entry: ref$1,
+		entry: ref$3,
 		revisionId: token
 	}).strict(),
 	z.object({
 		...base$1,
 		kind: z.literal("unpublish-entry"),
-		entry: ref$1
+		entry: ref$3
 	}).strict(),
 	z.object({
 		...base$1,
 		kind: z.literal("remove-entry"),
-		entry: ref$1
+		entry: ref$3
 	}).strict(),
 	z.object({
 		...base$1,
 		kind: z.literal("publish-entry"),
-		entry: ref$1
+		entry: ref$3
 	}).strict()
 ]);
 var pageSchema = {
 	cursor: token.optional(),
 	limit: z.number().int().min(1).max(100).optional()
 };
-var perspective = z.enum(["working", "published"]);
-var target = z.union([z.object({ revisionId: token }).strict(), z.object({ perspective }).strict()]);
+var perspective$2 = z.enum(["working", "published"]);
+var target = z.union([z.object({ revisionId: token }).strict(), z.object({ perspective: perspective$2 }).strict()]);
 z.object({
-	perspective,
+	perspective: perspective$2,
 	providerId: token,
 	modelId: token,
 	...pageSchema
 }).strict(), z.object({
-	perspective,
-	entry: ref$1
+	perspective: perspective$2,
+	entry: ref$3
 }).strict(), z.object({
-	entry: ref$1,
+	entry: ref$3,
 	...pageSchema
 }).strict(), z.object({
-	entry: ref$1,
+	entry: ref$3,
 	from: target,
 	to: target
 }).strict(), z.object({
-	entry: ref$1,
-	values,
+	entry: ref$3,
+	values: values$1,
 	clear: z.array(token).max(200),
 	expected
 }).strict();
@@ -826,7 +927,7 @@ function fail$2(code, message) {
 }
 var refKey$1 = (ref) => `${ref.providerId}\u0000${ref.modelId}\u0000${ref.recordId}`;
 var byKey = (left, right) => left < right ? -1 : left > right ? 1 : 0;
-var label$1 = (ref) => `${ref.providerId}/${ref.modelId}/${ref.recordId}`;
+var label$2 = (ref) => `${ref.providerId}/${ref.modelId}/${ref.recordId}`;
 function entryMap(providers) {
 	const map = /* @__PURE__ */ new Map();
 	for (const provider of providers) for (const entry of provider.entries) {
@@ -835,7 +936,7 @@ function entryMap(providers) {
 			modelId: entry.modelId,
 			recordId: entry.id
 		};
-		if (map.has(refKey$1(ref))) fail$2("invalid-request", `Entry ${label$1(ref)} appears twice.`);
+		if (map.has(refKey$1(ref))) fail$2("invalid-request", `Entry ${label$2(ref)} appears twice.`);
 		map.set(refKey$1(ref), {
 			ref,
 			entry
@@ -864,15 +965,15 @@ var publishedShape = (entry) => {
 var sameEntry = (a, b) => sameValue(publishedShape(a), publishedShape(b));
 function supersededStoreDrafts(head) {
 	const working = entryMap(head.state.providers), published = entryMap(head.baselineProviders);
-	const drafts = [.../* @__PURE__ */ new Set([...working.keys(), ...published.keys()])].filter((key) => !sameEntry(working.get(key)?.entry, published.get(key)?.entry)).sort(byKey).map((key) => `draft ${label$1(working.get(key)?.ref ?? published.get(key).ref)}`);
-	const pending = (head.state.lifecycleChanges ?? []).map((item) => `${item.change} ${label$1(item.entry)}`).sort(byKey);
+	const drafts = [.../* @__PURE__ */ new Set([...working.keys(), ...published.keys()])].filter((key) => !sameEntry(working.get(key)?.entry, published.get(key)?.entry)).sort(byKey).map((key) => `draft ${label$2(working.get(key)?.ref ?? published.get(key).ref)}`);
+	const pending = (head.state.lifecycleChanges ?? []).map((item) => `${item.change} ${label$2(item.entry)}`).sort(byKey);
 	return [...drafts, ...pending];
 }
 /** The store must hold only published content: no hosted drafts, pending lifecycle changes or running publication. */
 async function assertNotDiverged(storage, head, supersedeStoreDrafts) {
 	const working = entryMap(head.state.providers), published = entryMap(head.baselineProviders);
 	const differing = [.../* @__PURE__ */ new Set([...working.keys(), ...published.keys()])].filter((key) => !sameEntry(working.get(key)?.entry, published.get(key)?.entry));
-	if (differing.length && !supersedeStoreDrafts) fail$2("baseline-conflict", `The store has ${differing.length} Entr${differing.length === 1 ? "y" : "ies"} edited there and never published (${differing.slice(0, 5).map((key) => label$1(working.get(key)?.ref ?? published.get(key).ref)).join(", ")}). Publishing from Composer never overwrites them; nothing was written.`);
+	if (differing.length && !supersedeStoreDrafts) fail$2("baseline-conflict", `The store has ${differing.length} Entr${differing.length === 1 ? "y" : "ies"} edited there and never published (${differing.slice(0, 5).map((key) => label$2(working.get(key)?.ref ?? published.get(key).ref)).join(", ")}). Publishing from Composer never overwrites them; nothing was written.`);
 	if (head.state.lifecycleChanges?.length && !supersedeStoreDrafts) fail$2("baseline-conflict", "The store has pending unpublish or remove changes made there; nothing was written.");
 	if (head.activePublicationId) {
 		const publication = await storage.readPublication(head.activePublicationId);
@@ -2875,7 +2976,7 @@ function timestamp(value) {
 function providerId(value) {
 	return typeof value === "string" && value.length > 0 && value.length <= 128 && /^[a-z0-9][a-z0-9_-]*$/.test(value);
 }
-function ref(value) {
+function ref$2(value) {
 	return isPlainObject(value) && exact(value, ["providerId", "recordId"]) && providerId(value.providerId) && isSafeRecordId(value.recordId);
 }
 function mode(value) {
@@ -2960,8 +3061,8 @@ function validateMappingRecord(value) {
 	if (document.schemaVersion !== 2) return fail("malformed-document", "Mapping schema version is invalid.");
 	if (!isSafeRecordId(document.id) || document.id !== value.id) return fail("id-mismatch", "Record id must match its safe document id.");
 	if (typeof document.name !== "string" || !document.name.trim()) return fail("malformed-document", "Mapping name must be non-empty.", "document.name");
-	if (!ref(document.contentModel)) return fail("invalid-ref", "Content-model reference is malformed.", "document.contentModel");
-	if (!ref(document.composition)) return fail("invalid-ref", "Composition reference is malformed.", "document.composition");
+	if (!ref$2(document.contentModel)) return fail("invalid-ref", "Content-model reference is malformed.", "document.contentModel");
+	if (!ref$2(document.composition)) return fail("invalid-ref", "Composition reference is malformed.", "document.composition");
 	if (!mode(document.mode)) return fail("malformed-document", "Mapping mode/query is malformed.", "document.mode");
 	if (!Array.isArray(document.bindings)) return fail("malformed-document", "Bindings must be an array.", "document.bindings");
 	const ids = /* @__PURE__ */ new Set();
@@ -4748,7 +4849,7 @@ function resolvePinnedAsset(ref, lock) {
 	return pinValue(matches[0]);
 }
 // src/site-project/assets/markdown.ts
-var label = (value) => value.replace(/\s+/g, " ").trim().toUpperCase();
+var label$1 = (value) => value.replace(/\s+/g, " ").trim().toUpperCase();
 function decodeDestination(value) {
 	return value.replace(/\\([!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~])/g, "$1").replace(/&(?:#(\d+)|#x([a-f\d]+)|(amp|lt|gt|quot|apos|sol|colon|lowbar|period));/gi, (source, decimal, hex, named) => {
 		if (named) return {
@@ -4775,7 +4876,7 @@ function markdownAssetDestinations(source) {
 		if (node.name === "LinkReference") {
 			const id = node.node.getChild("LinkLabel"), url = node.node.getChild("URL");
 			if (id && url) {
-				const key = label(source.slice(id.from + 1, id.to - 1));
+				const key = label$1(source.slice(id.from + 1, id.to - 1));
 				if (!definitions.has(key)) definitions.set(key, url);
 			}
 		} else if (node.name === "Link" || node.name === "Image" || node.name === "Autolink") uses.push(node.node);
@@ -4785,7 +4886,7 @@ function markdownAssetDestinations(source) {
 		if (!url) {
 			const reference = use.getChild("LinkLabel"), raw = reference ? source.slice(reference.from + 1, reference.to - 1) : "";
 			const closing = use.getChildren("LinkMark").find((mark) => source.slice(mark.from, mark.to) === "]");
-			const key = label(raw || source.slice(use.from + (use.name === "Image" ? 2 : 1), closing?.from ?? use.to - 1));
+			const key = label$1(raw || source.slice(use.from + (use.name === "Image" ? 2 : 1), closing?.from ?? use.to - 1));
 			url = definitions.get(key) ?? null;
 		}
 		if (!url) return [];
@@ -7826,14 +7927,42 @@ function createD1HostedAuthoringStore(db, options) {
 			mutationToken: String(row.token)
 		};
 	}
+	async function verifyExisting() {
+		if (await classify() !== "current") throw new HostedAuthoringError("incompatible", "Initialize the workspace through the editor first.");
+		await verifyHeads();
+	}
+	async function verifyHeads() {
+		const heads = (await prepare("SELECT domain FROM authoring_head").all()).results ?? [];
+		const missing = domains.filter((domain) => !heads.some((row) => row.domain === domain));
+		if (missing.length === domains.length) throw new HostedAuthoringError("incompatible", "The authoring tables exist but hold no workspace; nothing was changed.");
+		if (missing.length) throw new HostedAuthoringError("incompatible", `The authoring workspace has no ${missing.join(", ")} domain; it is never reseeded. Recover it from its own records.`);
+	}
+	async function commit(domain, change, receipt, recheck) {
+		known(domain);
+		if (typeof change?.expectedMutationToken !== "string" || !Array.isArray(change.upserts) || !Array.isArray(change.deletes)) invalid("A commit needs the expected token, upserts and deletes.");
+		const ids = [...change.upserts.map((record) => record.id), ...change.deletes];
+		if (new Set(ids).size !== ids.length) invalid("A commit names a record twice.");
+		for (const record of change.upserts) assertAuthoringRecord(record);
+		for (const id of change.deletes) if (typeof id !== "string" || !ID_PATTERN.test(id)) invalid("A deleted record needs a safe id.");
+		const current = await readHead(domain);
+		if (current.mutationToken !== change.expectedMutationToken) throw new HostedAuthoringError("conflict", "The workspace changed; nothing was written. Re-read and retry.");
+		const token = randomToken$1();
+		const statements = [prepare("UPDATE authoring_head SET generation = generation + 1, token = ? WHERE domain = ? AND token = ?", token, domain, change.expectedMutationToken), prepare("INSERT INTO authoring_guard (ok) SELECT NULL WHERE changes() <> 1")];
+		for (const record of change.upserts) statements.push(prepare("INSERT INTO authoring_record (domain, id, json, digest) VALUES (?, ?, ?, ?) ON CONFLICT (domain, id) DO UPDATE SET json = excluded.json, digest = excluded.digest", domain, record.id, record.json, await recordDigest(record.json)));
+		for (const id of change.deletes) statements.push(prepare("DELETE FROM authoring_record WHERE domain = ? AND id = ?", domain, id));
+		if (receipt) statements.push(prepare("INSERT INTO authoring_record(domain,id,json,digest) VALUES('_mcp',?,?,?)", receipt.id, JSON.stringify(receipt), receipt.digest));
+		await recheck?.();
+		await batch(statements);
+		return {
+			generation: current.generation + 1,
+			mutationToken: token
+		};
+	}
 	return {
 		domains,
 		async initialize(seed) {
 			if (await classify() === "current") {
-				const heads = (await prepare("SELECT domain FROM authoring_head").all()).results ?? [];
-				const missing = domains.filter((domain) => !heads.some((row) => row.domain === domain));
-				if (missing.length === domains.length) throw new HostedAuthoringError("incompatible", "The authoring tables exist but hold no workspace; nothing was changed.");
-				if (missing.length) throw new HostedAuthoringError("incompatible", `The authoring workspace has no ${missing.join(", ")} domain; it is never reseeded. Recover it from its own records.`);
+				await verifyHeads();
 				return "existing";
 			}
 			const records = await seed();
@@ -7883,24 +8012,12 @@ function createD1HostedAuthoringStore(db, options) {
 				json: String(row.json)
 			} : void 0;
 		},
-		async commit(domain, change) {
-			known(domain);
-			if (typeof change?.expectedMutationToken !== "string" || !Array.isArray(change.upserts) || !Array.isArray(change.deletes)) invalid("A commit needs the expected token, upserts and deletes.");
-			const ids = [...change.upserts.map((record) => record.id), ...change.deletes];
-			if (new Set(ids).size !== ids.length) invalid("A commit names a record twice.");
-			for (const record of change.upserts) assertAuthoringRecord(record);
-			for (const id of change.deletes) if (typeof id !== "string" || !ID_PATTERN.test(id)) invalid("A deleted record needs a safe id.");
-			const current = await readHead(domain);
-			if (current.mutationToken !== change.expectedMutationToken) throw new HostedAuthoringError("conflict", "The workspace changed; nothing was written. Re-read and retry.");
-			const token = randomToken$1();
-			const statements = [prepare("UPDATE authoring_head SET generation = generation + 1, token = ? WHERE domain = ? AND token = ?", token, domain, change.expectedMutationToken), prepare("INSERT INTO authoring_guard (ok) SELECT NULL WHERE changes() <> 1")];
-			for (const record of change.upserts) statements.push(prepare("INSERT INTO authoring_record (domain, id, json, digest) VALUES (?, ?, ?, ?) ON CONFLICT (domain, id) DO UPDATE SET json = excluded.json, digest = excluded.digest", domain, record.id, record.json, await recordDigest(record.json)));
-			for (const id of change.deletes) statements.push(prepare("DELETE FROM authoring_record WHERE domain = ? AND id = ?", domain, id));
-			await batch(statements);
-			return {
-				generation: current.generation + 1,
-				mutationToken: token
-			};
+		verifyExisting,
+		commit: (domain, change) => commit(domain, change),
+		commitReviewed: (change, receipt, recheck) => commit("content", change, receipt, recheck),
+		async reviewedDigest(id) {
+			const row = await prepare("SELECT digest FROM authoring_record WHERE domain='_mcp' AND id=?", id).first();
+			return row ? String(row.digest) : null;
 		}
 	};
 }
@@ -8352,6 +8469,163 @@ function translate(error) {
 	if (!(error instanceof ContentPersistenceError)) return error;
 	if (error.issues.length) return refusedBySite(error.issues);
 	return new EditorialError(error.code === "conflict" ? "revision-conflict" : error.code === "operation-key-reuse" ? "operation-key-reuse" : error.code === "not-found" ? "not-found" : error.code === "validation" || error.code === "field-in-use" || error.code === "reference-in-use" ? "invalid-value" : error.code === "unsupported-transaction" ? "forbidden" : "unavailable", error.message);
+}
+// src/content/editorial/ai.ts
+/** Field keys and kinds Content-AI may write. Anything else is refused. */
+var CONTENT_AI_FIELD_KEYS = ["title", "body"];
+var CONTENT_AI_KINDS = /* @__PURE__ */ new Set([
+	"text",
+	"long-text",
+	"markdown"
+]);
+var MAX_VALUE = 5e4;
+var DAY_MS = 864e5;
+async function contentAiCandidateDigest(value) {
+	const bytes = new TextEncoder().encode(canonicalEditorialJson({
+		entry: value.entry,
+		expected: value.expected,
+		candidate: value.candidate,
+		...value.validationPolicy === void 0 ? {} : { validationPolicy: value.validationPolicy }
+	}));
+	return [...new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", bytes))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+async function contentAiScope(options, ai, entry) {
+	const policy = options.contentFields?.find((item) => item.providerId === entry.providerId && item.modelId === entry.modelId);
+	const fields = (await ai.readFields({ entry })).filter((field) => CONTENT_AI_KINDS.has(field.kind) && (options.contentFields === void 0 ? CONTENT_AI_FIELD_KEYS.includes(field.key) : policy?.fieldIds.includes(field.id)));
+	if (!fields.length) throw new EditorialError("forbidden", "No editable text fields are permitted by this host's Content-AI policy.");
+	return fields;
+}
+/** Internal trusted staging API. Never dispatched by the Content browser wire. No inference call. */
+function createContentAiStager(options) {
+	return {
+		stage: (request, guard = {}) => stageValidatedContentAi(options, request, options.providerLabel, guard),
+		/** Lookup only: recover the immutable proposal before checking current source state. */
+		async recover(raw, guard = {}) {
+			const request = structuredClone(raw);
+			guard.signal?.throwIfAborted();
+			if (request.preparationKey === void 0) throw new EditorialError("invalid-request", "Recovery requires a proposal preparation key.");
+			return readPreparedProposal(options, await preparationIdentity(options, request, options.providerLabel), guard);
+		}
+	};
+}
+async function sha256(value) {
+	const bytes = new TextEncoder().encode(canonicalEditorialJson(value));
+	return [...new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", bytes))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+async function preparationIdentity(options, request, provider) {
+	if (typeof request.summary !== "string" || request.summary.length > 1e3 || !request.values || typeof request.values !== "object" || Array.isArray(request.values) || Object.keys(request.values).length > 100) throw new EditorialError("invalid-request", "Malformed bounded Content proposal.");
+	if (request.preparationKey !== void 0 && (typeof request.preparationKey !== "string" || !request.preparationKey.trim() || request.preparationKey.length > 512)) throw new EditorialError("invalid-request", "Malformed proposal preparation key.");
+	return {
+		keyDigest: request.preparationKey === void 0 ? void 0 : await sha256({
+			owner: options.owner,
+			actorId: options.actor?.id ?? null,
+			key: request.preparationKey
+		}),
+		payloadDigest: await sha256({
+			entry: request.entry,
+			expected: request.expected,
+			values: request.values,
+			summary: request.summary,
+			provider
+		})
+	};
+}
+async function readPreparedProposal(options, identity, guard) {
+	const { keyDigest, payloadDigest } = identity;
+	guard.signal?.throwIfAborted();
+	if (!keyDigest) return null;
+	const id = `stage-${keyDigest}`;
+	const record = await options.store.read(id);
+	if (!record) return null;
+	if (record.owner !== options.owner || record.actorId !== (options.actor?.id ?? null) || record.proposal.id !== id || record.preparation?.keyDigest !== keyDigest || record.preparation.payloadDigest !== payloadDigest) throw new EditorialError("operation-key-reuse", "This preparation key belongs to another proposal.");
+	guard.signal?.throwIfAborted();
+	await guard.beforePersist?.();
+	guard.signal?.throwIfAborted();
+	return {
+		status: "proposed",
+		proposal: structuredClone(record.proposal)
+	};
+}
+async function stageValidatedContentAi(options, raw, provider, guard) {
+	const request = structuredClone(raw);
+	guard.signal?.throwIfAborted();
+	const identity = await preparationIdentity(options, request, provider);
+	const { keyDigest, payloadDigest } = identity;
+	const id = keyDigest ? `stage-${keyDigest}` : options.createId();
+	const replay = () => readPreparedProposal(options, identity, guard);
+	const prior = await replay();
+	if (prior) return prior;
+	const ai = options.boundary({
+		actor: options.actor,
+		source: "content-ai"
+	});
+	const fields = await contentAiScope(options, ai, request.entry);
+	for (const [id, value] of Object.entries(request.values)) {
+		const field = fields.find((field) => field.id === id);
+		if (!field) throw new EditorialError("forbidden", `Content-AI may not write "${id}".`);
+		if (typeof value !== "string" || value.length > MAX_VALUE) throw new EditorialError("invalid-value", `The proposed ${field.label} is not usable text.`);
+	}
+	if (!Object.keys(request.values).length) return {
+		status: "refused",
+		message: "The model proposed no change."
+	};
+	const validationPolicy = await options.validationIdentity?.();
+	const validation = await ai.validateFields({
+		entry: request.entry,
+		expected: request.expected,
+		values: request.values,
+		clear: []
+	});
+	if (!validation.differences.length) return {
+		status: "refused",
+		message: "The proposal matches the saved values; there is nothing to apply."
+	};
+	const createdAt = options.now?.() ?? /* @__PURE__ */ new Date();
+	const proposal = {
+		id,
+		entry: request.entry,
+		expected: request.expected,
+		summary: request.summary,
+		values: request.values,
+		differences: validation.differences,
+		candidate: validation.values,
+		...validationPolicy === void 0 ? {} : { validationPolicy },
+		candidateDigest: await contentAiCandidateDigest({
+			entry: request.entry,
+			expected: request.expected,
+			candidate: validation.values,
+			validationPolicy
+		}),
+		operationKey: `content-ai:${id}`,
+		provider,
+		createdAt: createdAt.toISOString(),
+		expiresAt: new Date(createdAt.getTime() + (options.ttlMs ?? DAY_MS)).toISOString()
+	};
+	guard.signal?.throwIfAborted();
+	await guard.beforePersist?.();
+	if (await options.validationIdentity?.() !== validationPolicy) throw new EditorialError("revision-conflict", "Content validation policy changed during proposal review.");
+	guard.signal?.throwIfAborted();
+	try {
+		await options.store.create({
+			schemaVersion: 1,
+			owner: options.owner,
+			actorId: options.actor?.id ?? null,
+			proposal,
+			...keyDigest ? { preparation: {
+				keyDigest,
+				payloadDigest
+			} } : {}
+		});
+	} catch (error) {
+		const recovered = await replay();
+		if (recovered) return recovered;
+		throw error;
+	}
+	guard.signal?.throwIfAborted();
+	return {
+		status: "proposed",
+		proposal: structuredClone(proposal)
+	};
 }
 // src/mapping/storage/filesystem/types.ts
 /** Reserved record id for the domain metadata document; no Mapping id may use it. */
@@ -10560,6 +10834,2085 @@ async function handleHostedAssetRequest(assets, request, maxBodyBytes = ASSET_MA
 		throw cause;
 	}
 }
+// src/hosted-authoring/mcp-access.ts
+var AUTHORING_SCOPES = [
+	"mcp:read",
+	"mcp:propose",
+	"mcp:edit",
+	"mcp:bulk",
+	"mcp:lifecycle",
+	"mcp:assets",
+	"mcp:publish",
+	"mcp:audit"
+];
+function existingAuthoringWorkspace(store, workspaceId) {
+	return {
+		workspaceId,
+		async snapshot() {
+			requireMcp(store.verifyExisting, "configuration_required");
+			await store.verifyExisting();
+			return store.snapshot("content");
+		},
+		current: async () => (await store.head("content")).mutationToken,
+		commit: store.commitReviewed?.bind(store),
+		receipt: store.reviewedDigest?.bind(store)
+	};
+}
+var McpRefusal = class extends Error {};
+function requireMcp(value, code = "access_denied") {
+	if (!value) throw new McpRefusal(code);
+}
+function safePath(path) {
+	return /^\/(?!\/)[^?#\\\s<>]*$/.test(path) && !/data:|bearer|%0[ad]/i.test(path);
+}
+var fingerprint = (value) => recordDigest(canonicalSerialize(value));
+async function access(options) {
+	const grant = await options.authorize();
+	const target = options.target;
+	requireMcp(grant?.kind === "app" && grant.userId && grant.grantId && grant.clientId && (grant.role === "member" || grant.role === "admin") && grant.issuer === target.issuer && grant.resource === target.resource && grant.projectId === target.projectId && grant.environment === target.environment && grant.workspaceId === target.workspaceId && options.workspace.workspaceId === target.workspaceId);
+	const policy = await options.policy(grant);
+	requireMcp(policy.revision);
+	const scopes = AUTHORING_SCOPES.filter((scope) => grant.scopes.includes(scope) && policy.scopes.includes(scope) && (grant.role === "admin" || scope !== "mcp:publish" && scope !== "mcp:audit"));
+	const has = (...needed) => needed.every((scope) => scopes.includes(scope));
+	requireMcp(has("mcp:read"));
+	return {
+		grant,
+		policy,
+		scopes,
+		binding: await fingerprint({
+			target,
+			actor: grant.userId,
+			client: grant.clientId,
+			grant: grant.grantId,
+			role: grant.role,
+			policy: policy.revision,
+			scopes
+		}),
+		has
+	};
+}
+// src/hosted-authoring/mcp-ledger.ts
+/** Operator provisioned on a separate private database. Never executed by opening a ledger. */
+var AUTHORING_LEDGER_SCHEMA = "CREATE TABLE composer_mcp_v1 (id TEXT PRIMARY KEY, version TEXT NOT NULL, value TEXT NOT NULL CHECK(json_valid(value)), expires INTEGER NOT NULL, claim TEXT UNIQUE)";
+function createD1AuthoringLedger(db) {
+	return {
+		async list(target) {
+			return (await db.prepare(`SELECT id AS operationId, json_extract(value, '$.kind') AS kind,
+          json_extract(value, '$.audit.recorded') AS recorded, json_extract(value, '$.audit.affected') AS affected,
+          json_extract(value, '$.audit.digest') AS digest, json_extract(value, '$.audit.state') AS state
+        FROM composer_mcp_v1 WHERE claim IS NOT NULL AND json_extract(value, '$.target.issuer') = ?
+          AND json_extract(value, '$.target.resource') = ? AND json_extract(value, '$.target.projectId') = ?
+          AND json_extract(value, '$.target.environment') = ? AND json_extract(value, '$.target.workspaceId') = ?
+        ORDER BY recorded DESC, id LIMIT 250`).bind(target.issuer, target.resource, target.projectId, target.environment, target.workspaceId).all()).results ?? [];
+		},
+		async read(id) {
+			const row = await db.prepare("SELECT version, value FROM composer_mcp_v1 WHERE id=?").bind(id).first();
+			return row ? {
+				version: row.version,
+				value: JSON.parse(row.value)
+			} : null;
+		},
+		async write(id, version, value, expires, claim) {
+			const json = JSON.stringify(value);
+			requireMcp(new TextEncoder().encode(json).length <= 19e5, "too_large");
+			const next = crypto.randomUUID();
+			const statement = version === null ? db.prepare("INSERT INTO composer_mcp_v1(id,version,value,expires) VALUES(?,?,?,?) ON CONFLICT(id) DO NOTHING").bind(id, next, json, expires) : db.prepare(`UPDATE composer_mcp_v1 SET version=?1,value=?2,claim=coalesce(?3,claim)
+            WHERE id=?4 AND version=?5 AND expires=?6 AND (?3 IS NULL OR (claim IS NULL AND expires>?7
+            AND NOT EXISTS(SELECT 1 FROM composer_mcp_v1 WHERE claim=?3)))`).bind(next, json, claim ?? null, id, version, expires, Date.now());
+			return (await db.batch([statement]))[0]?.meta?.changes === 1;
+		}
+	};
+}
+// src/hosted-content/mcp.ts
+/** Protocol versions this core speaks, newest first. */
+var MCP_PROTOCOL_VERSIONS = [
+	"2025-11-25",
+	"2025-06-18",
+	"2025-03-26"
+];
+var record = (value) => !!value && typeof value === "object" && !Array.isArray(value);
+/** The transport-neutral JSON-RPC dispatcher: initialize, ping, tools/list and tools/call. */
+function createMcpDispatcher(options) {
+	let phase = options.lifecycle === "stateless" ? "ready" : "new";
+	let session = typeof options.session === "function" ? null : options.session;
+	const tools = async () => session ??= await options.session();
+	const reply = (id, body, invalid = false) => ({
+		kind: "reply",
+		invalid,
+		response: {
+			jsonrpc: "2.0",
+			id,
+			...body
+		}
+	});
+	const error = (code, message) => ({ error: {
+		code,
+		message
+	} });
+	const unavailable = () => error(-32603, "Service unavailable");
+	async function dispatch(method, params) {
+		if (method === "ping") return { result: {} };
+		if (method === "initialize" && (options.lifecycle === "stateless" || phase === "new")) {
+			const requested = params.protocolVersion;
+			if (typeof requested !== "string" || !record(params.clientInfo) || !params.clientInfo.name || !params.capabilities) return error(-32602, "Invalid initialization");
+			if (options.lifecycle === "stateful") phase = "waiting";
+			return { result: {
+				protocolVersion: MCP_PROTOCOL_VERSIONS.includes(requested) ? requested : MCP_PROTOCOL_VERSIONS[0],
+				capabilities: { tools: { listChanged: false } },
+				serverInfo: options.serverInfo,
+				...options.instructions ? { instructions: options.instructions } : {}
+			} };
+		}
+		if (phase !== "ready") return error(-32600, "Not initialized");
+		if (method === "tools/list") {
+			const list = await (await tools()).list();
+			return list ? { result: list } : unavailable();
+		}
+		if (method !== "tools/call") return error(-32601, "Method not found");
+		if (typeof params.name !== "string") return error(-32602, "Invalid tool name");
+		const response = await (await tools()).call(params.name, params.arguments === void 0 ? {} : params.arguments);
+		return { result: {
+			isError: !response.ok,
+			structuredContent: response,
+			content: [{
+				type: "text",
+				text: JSON.stringify(response)
+			}]
+		} };
+	}
+	return { async receive(message) {
+		if (!record(message) || message.jsonrpc !== "2.0") return reply(null, error(-32600, "Invalid request"), true);
+		if (typeof message.method !== "string") {
+			if (options.acceptResponses && Object.hasOwn(message, "id")) return { kind: "accepted" };
+			return reply(null, error(-32600, "Invalid request"), true);
+		}
+		if (!Object.hasOwn(message, "id")) {
+			if (message.method === "notifications/initialized" && phase === "waiting") phase = "ready";
+			return { kind: "accepted" };
+		}
+		const id = message.id;
+		if (typeof id !== "string" && !Number.isSafeInteger(id)) return reply(null, error(-32600, "Invalid request id"), true);
+		const params = record(message.params) ? message.params : {};
+		try {
+			return reply(id, await dispatch(message.method, params));
+		} catch {
+			return reply(id, unavailable());
+		}
+	} };
+}
+/**
+* MCP Streamable HTTP, stateless: one JSON-RPC message per POST with a JSON response, no Mcp-Session-Id and no
+* server stream (GET and DELETE answer 405). Every request is authenticated again, so a revoked or expired grant
+* stops working on the next call.
+*/
+function createStreamableHttpMcpHandler(options) {
+	const maxBody = options.maxBodyBytes ?? 262144;
+	const challenge = options.challenge ?? "Bearer realm=\"composer-mcp\"";
+	const challengeFor = (request) => typeof challenge === "function" ? challenge(request) : challenge;
+	const serverInfo = options.serverInfo ?? {
+		name: "zudo-composer-hosted",
+		version: "1.0.0"
+	};
+	const json = (status, body, headers = {}) => new Response(body === null ? null : JSON.stringify(body), {
+		status,
+		headers: {
+			...body === null ? {} : { "content-type": "application/json; charset=utf-8" },
+			"cache-control": "no-store",
+			"x-content-type-options": "nosniff",
+			...headers
+		}
+	});
+	const rpcError = (code, message, status) => json(status, {
+		jsonrpc: "2.0",
+		id: null,
+		error: {
+			code,
+			message
+		}
+	});
+	return async function handle(request) {
+		const origin = request.headers.get("origin");
+		if (origin !== null && !options.allowedOrigins.includes(origin)) return json(403, {
+			error: "forbidden",
+			message: "Origin not allowed"
+		});
+		if (request.method === "GET" || request.method === "DELETE") return json(405, {
+			error: "method-not-allowed",
+			message: "This server offers no stream and no session to end."
+		}, { allow: "POST" });
+		if (request.method !== "POST") return json(405, {
+			error: "method-not-allowed",
+			message: "Use POST"
+		}, { allow: "POST" });
+		const accept = request.headers.get("accept") ?? "";
+		if (!/application\/json|\*\/\*/.test(accept) || !/text\/event-stream|\*\/\*/.test(accept)) return json(406, {
+			error: "not-acceptable",
+			message: "Accept must list application/json and text/event-stream"
+		});
+		if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") return json(415, {
+			error: "unsupported-media-type",
+			message: "Send application/json"
+		});
+		const version = request.headers.get("mcp-protocol-version");
+		if (version !== null && !MCP_PROTOCOL_VERSIONS.includes(version)) return json(400, {
+			error: "unsupported-protocol-version",
+			supported: MCP_PROTOCOL_VERSIONS
+		});
+		const grant = await options.authenticate(request);
+		if (!grant) return json(401, {
+			error: "unauthorized",
+			message: "A valid bearer credential is required"
+		}, { "www-authenticate": challengeFor(request) });
+		const tooLarge = () => rpcError(-32600, "Request exceeds size limit", 413);
+		if (Number(request.headers.get("content-length")) > maxBody) return tooLarge();
+		let text = "";
+		const reader = request.body?.getReader();
+		if (reader) {
+			const decoder = new TextDecoder("utf-8", { fatal: true });
+			let bytes = 0;
+			try {
+				for (;;) {
+					const { value, done } = await reader.read();
+					if (done) break;
+					bytes += value.byteLength;
+					if (bytes > maxBody) {
+						await reader.cancel().catch(() => void 0);
+						return tooLarge();
+					}
+					text += decoder.decode(value, { stream: true });
+				}
+				text += decoder.decode();
+			} catch {
+				return rpcError(-32700, "Parse error", 400);
+			}
+		}
+		let message;
+		try {
+			message = JSON.parse(text);
+		} catch {
+			return rpcError(-32700, "Parse error", 400);
+		}
+		if (Array.isArray(message)) return rpcError(-32600, "Batches are not supported", 400);
+		const receipt = await createMcpDispatcher({
+			lifecycle: "stateless",
+			serverInfo,
+			instructions: options.instructions,
+			acceptResponses: true,
+			session: () => options.session(grant, { protocolVersion: version ?? "2025-03-26" })
+		}).receive(message);
+		if (receipt.kind === "accepted") return json(202, null);
+		if (options.authoring) {
+			const body = receipt.response;
+			if ("result" in body && record(body.result)) {
+				const result = body.result.structuredContent;
+				if (record(result) && result.ok === false && record(result.error) && result.error.code === "access_denied") return json(403, body, { "www-authenticate": challengeFor(request) + ", error=\"insufficient_scope\"" });
+			}
+			if (new TextEncoder().encode(JSON.stringify(body)).byteLength > 262144) return rpcError(-32603, "Response exceeds size limit", 413);
+		}
+		return json(receipt.invalid ? 400 : 200, receipt.response);
+	};
+}
+var ref$1 = {
+	type: "object",
+	additionalProperties: false,
+	required: [
+		"providerId",
+		"modelId",
+		"recordId"
+	],
+	properties: {
+		providerId: {
+			type: "string",
+			minLength: 1
+		},
+		modelId: {
+			type: "string",
+			minLength: 1
+		},
+		recordId: {
+			type: "string",
+			minLength: 1
+		}
+	}
+};
+var modelRef = {
+	type: "object",
+	additionalProperties: false,
+	required: ["providerId", "modelId"],
+	properties: {
+		providerId: {
+			type: "string",
+			minLength: 1
+		},
+		modelId: {
+			type: "string",
+			minLength: 1
+		}
+	}
+};
+var perspective$1 = {
+	type: "string",
+	enum: ["working", "published"]
+};
+var page$1 = {
+	cursor: {
+		type: "string",
+		maxLength: 200
+	},
+	limit: {
+		type: "integer",
+		minimum: 1,
+		maximum: 50
+	}
+};
+var object = (properties = {}, required = []) => ({
+	type: "object",
+	additionalProperties: false,
+	properties,
+	required
+});
+var HOSTED_MCP_TOOLS = [
+	{
+		name: "composer_guide",
+		profile: "read",
+		description: "Site, access, capabilities and the current working and published identities. Call first.",
+		inputSchema: object()
+	},
+	{
+		name: "composer_models_list",
+		profile: "read",
+		description: "Content models visible to this grant, with their fields and which fields a proposal may change.",
+		inputSchema: object()
+	},
+	{
+		name: "composer_entries_list",
+		profile: "read",
+		description: "Entries of one model in the working or published perspective.",
+		inputSchema: object({
+			model: modelRef,
+			perspective: perspective$1,
+			...page$1
+		}, ["model"])
+	},
+	{
+		name: "composer_entry_get",
+		profile: "read",
+		description: "One Entry's values and the opaque `expected` precondition a proposal quotes back.",
+		inputSchema: object({
+			entry: ref$1,
+			perspective: perspective$1
+		}, ["entry"])
+	},
+	{
+		name: "composer_routes_list",
+		profile: "read",
+		description: "The published site's projected routes: what code templates and the static build render.",
+		inputSchema: object()
+	},
+	{
+		name: "composer_proposal_create",
+		profile: "propose",
+		description: "Propose new text for the proposable fields of one Entry, keyed by field key. Nothing is saved to Content; a human reviews it at reviewUrl.",
+		inputSchema: object({
+			entry: ref$1,
+			expected: {
+				type: "string",
+				minLength: 1,
+				maxLength: 2e3
+			},
+			values: {
+				type: "object",
+				minProperties: 1,
+				maxProperties: 20,
+				additionalProperties: {
+					type: "string",
+					maxLength: 5e4
+				}
+			},
+			summary: {
+				type: "string",
+				minLength: 1,
+				maxLength: 2e3
+			}
+		}, [
+			"entry",
+			"expected",
+			"values",
+			"summary"
+		])
+	},
+	{
+		name: "composer_proposal_get",
+		profile: "propose",
+		description: "A proposal this grant created and its review state: open, stale, expired, applied or undone.",
+		inputSchema: object({ proposalId: {
+			type: "string",
+			pattern: "^[A-Za-z0-9-]{8,80}$"
+		} }, ["proposalId"])
+	}
+].map((tool) => ({
+	...tool,
+	outputSchema: { type: "object" }
+}));
+new Map(HOSTED_MCP_TOOLS.map((tool) => [tool.name, z.fromJSONSchema(tool.inputSchema)]));
+var RECOVERY = {
+	validation: "correct_input",
+	too_large: "correct_input",
+	not_found: "reread",
+	stale_source: "reread",
+	access_denied: "reauthorize",
+	forbidden_field: "stop",
+	unsupported: "stop"
+};
+/** The `{ ok: false }` envelope for a tool error code. The message never echoes request data. */
+function mcpToolFailure(code) {
+	return {
+		ok: false,
+		error: {
+			code,
+			recovery: RECOVERY[code] ?? "stop",
+			message: "Request unavailable. Check the current scope and identities."
+		}
+	};
+}
+// src/hosted-authoring/mcp-workspace.ts
+var refOf = (modelId, recordId) => ({
+	providerId: WORKSPACE_CONTENT_PROVIDER_ID,
+	modelId,
+	recordId
+});
+/** Run the real editor against detached records. Only a guarded writer may persist the resulting record delta. */
+async function capture(options, auth) {
+	const original = await options.workspace.snapshot().catch(() => {
+		throw new McpRefusal("configuration_required");
+	});
+	requireMcp(original.records.length && original.mutationToken, "configuration_required");
+	const published = await options.published();
+	requireMcp(await options.workspace.current() === original.mutationToken, "stale_source");
+	const source = await fingerprint({
+		binding: auth.binding,
+		token: original.mutationToken,
+		release: published?.release ?? null
+	});
+	let snapshot = structuredClone(original);
+	const records = {
+		root: "mcp-candidate",
+		snapshot: async () => structuredClone(snapshot),
+		mutationToken: async () => snapshot.mutationToken,
+		async commit(plan, constraints) {
+			if (constraints?.expectedMutationToken !== void 0) requireMcp(constraints.expectedMutationToken === snapshot.mutationToken, "stale_source");
+			const next = await plan(structuredClone(snapshot));
+			snapshot = {
+				...snapshot,
+				generation: snapshot.generation + 1,
+				mutationToken: crypto.randomUUID(),
+				records: structuredClone(next.records)
+			};
+			return next.result;
+		}
+	};
+	const provenance = {
+		actor: { id: auth.grant.userId },
+		source: "hosted-authoring-mcp"
+	};
+	const { validateContentField } = options;
+	const store = await TransactionalContentStore.fromRecords(records, void 0, provenance, validateContentField && { validateContentField });
+	const saved = await store.readAll();
+	const editorial = createNativeContentEditorial({
+		store,
+		provenance,
+		readPublished: async () => published ? {
+			...published,
+			fence: await store.activationFence()
+		} : null
+	});
+	const { policy } = auth;
+	const visible = (modelId, recordId) => policy.model(modelId) && policy.entry(refOf(modelId, recordId));
+	function values(model, recordId, raw, providerId = WORKSPACE_CONTENT_PROVIDER_ID) {
+		const result = [];
+		for (const field of model.document.fields) {
+			if (!policy.field(model.id, field.id, "read", recordId) || !Object.hasOwn(raw, field.id)) continue;
+			const value = raw[field.id];
+			if (field.kind === "object" || field.kind === "list") continue;
+			if (field.kind === "reference" || field.kind === "reference-list") {
+				if (!(Array.isArray(value) ? value : [value]).every((item) => {
+					const ref = item;
+					return ref?.providerId === providerId && visible(ref.modelId, ref.recordId);
+				})) continue;
+			}
+			if (field.kind === "asset-use") {
+				const asset = value?.asset;
+				if (!auth.has("mcp:assets") || !asset?.versionId || !policy.asset?.(asset)) continue;
+			}
+			if (/data:|<\/?[a-z][^>]*>|bearer\s|https?:\/\/[^/\s"]+@/i.test(JSON.stringify(value))) continue;
+			result.push([field.id, value]);
+		}
+		return Object.fromEntries(result);
+	}
+	function summary(entry, model) {
+		const complete = Object.keys(values(model, entry.id, entry.values)).length === Object.keys(entry.values).length && model.document.fields.every((field) => policy.field(model.id, field.id, "read", entry.id)) ? !diagnoseContentEntryCompleteness(model, entry).length : null;
+		return {
+			modelId: model.id,
+			recordId: entry.id,
+			generation: entry.generation,
+			lifecycle: entry.lifecycle,
+			complete
+		};
+	}
+	return {
+		source,
+		original,
+		saved,
+		published,
+		store,
+		editorial,
+		visible,
+		values,
+		summary,
+		candidate: () => snapshot
+	};
+}
+// src/hosted-authoring/mcp-tool.ts
+var id = z.string().min(1).max(256);
+var source = z.string().regex(/^[a-f0-9]{64}$/);
+var paging = {
+	offset: z.int().min(0).max(1e6).optional(),
+	limit: z.int().min(1).max(50).optional()
+};
+function page(rows, { offset = 0, limit = 25 }) {
+	return {
+		items: rows.slice(offset, offset + limit),
+		nextOffset: offset + limit < rows.length ? offset + limit : null
+	};
+}
+function tool(name, description, schema, execute, config = {}) {
+	const scopes = ["mcp:read", ...config.scopes ?? []];
+	return {
+		descriptor: {
+			name: "composer_" + name,
+			description,
+			inputSchema: z.toJSONSchema(schema),
+			annotations: {
+				readOnlyHint: !config.writes,
+				destructiveHint: !!config.destructive,
+				idempotentHint: config.idempotent ?? !config.writes,
+				openWorldHint: false
+			},
+			securitySchemes: (config.anyScope?.map((scope) => [...scopes, scope]) ?? [scopes]).map((permissions) => ({
+				type: "oauth2",
+				scopes: permissions
+			}))
+		},
+		available: (options, auth) => auth.has(...scopes) && (!config.anyScope || config.anyScope.some((scope) => auth.has(scope))) && (config.enabled?.(options, auth) ?? true),
+		async run(args, context) {
+			const parsed = schema.safeParse(args);
+			requireMcp(parsed.success, "validation");
+			return execute(parsed.data, context);
+		}
+	};
+}
+// src/hosted-authoring/mcp-assets.ts
+var name$1 = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:@-]{0,255}$/);
+var ref = z.strictObject({
+	providerId: name$1,
+	assetId: name$1,
+	versionId: name$1
+});
+var mime = z.enum([
+	"image/png",
+	"image/jpeg",
+	"image/gif",
+	"image/webp"
+]);
+var detail = ref.extend({
+	size: z.int().nonnegative(),
+	mime,
+	folderId: name$1
+});
+async function list(context, source) {
+	await context.read(source);
+	return (await context.options.assets.list(source)).map((item) => detail.parse(item)).filter((row) => context.auth.policy.asset?.(row));
+}
+function matches(a, b) {
+	return a.assetId === b.assetId && a.providerId === b.providerId && a.versionId === b.versionId;
+}
+var assetTools = [
+	tool("assets_list", "Permitted exact managed versions. No replacement, trash or promotion.", z.strictObject({
+		source,
+		...paging
+	}), async (input, context) => ({
+		source: input.source,
+		...page(await list(context, input.source), input)
+	}), {
+		enabled: (o, auth) => !!o.assets && !!auth.policy.asset,
+		scopes: ["mcp:assets"]
+	}),
+	tool("asset_get", "Inspect a permitted managed version.", z.strictObject({
+		source,
+		asset: ref
+	}), async (input, context) => {
+		const asset = (await list(context, input.source)).find((item) => matches(item, input.asset));
+		requireMcp(asset, "not_found");
+		return {
+			source: input.source,
+			asset
+		};
+	}, {
+		enabled: (o, auth) => !!o.assets && !!auth.policy.asset,
+		scopes: ["mcp:assets"]
+	}),
+	tool("asset_stage", "Stage one bounded image privately for fifteen minutes. No automatic promotion.", z.strictObject({
+		source,
+		folderId: name$1,
+		mime,
+		base64: z.string().min(4).max(196608).regex(/^[A-Za-z0-9+/]+={0,2}$/)
+	}), async (input, context) => {
+		const assets = context.options.assets;
+		await context.read(input.source);
+		requireMcp(context.auth.policy.folder?.(input.folderId));
+		const raw = atob(input.base64);
+		requireMcp(btoa(raw) === input.base64 && raw.length <= assets.maxBytes, "validation");
+		const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0));
+		requireMcp(sniffAsset(bytes)?.mimeType === input.mime && await assets.decode(bytes.slice(), 16e6) === input.mime, "validation");
+		const expires = Date.now() + 9e5, id = crypto.randomUUID();
+		await context.recheck();
+		await assets.stage({
+			id,
+			expires,
+			bytes,
+			binding: context.auth.binding,
+			mime: input.mime,
+			folderId: input.folderId
+		});
+		return {
+			id,
+			expires,
+			state: "private"
+		};
+	}, {
+		enabled: (o, auth) => !!o.assets?.stage && !!o.assets.decode && !!auth.policy.folder,
+		scopes: ["mcp:edit", "mcp:assets"],
+		writes: true
+	}),
+	tool("audit_list", "Recent project content operation summaries only.", z.strictObject(paging), async (input, { options }) => {
+		const rows = await options.audit.list(options.target);
+		const summary = z.object({
+			operationId: z.uuid(),
+			kind: z.enum(["content", "publish"]),
+			recorded: z.int(),
+			affected: z.int().nonnegative(),
+			digest: source,
+			state: z.enum([
+				"applying",
+				"succeeded",
+				"unknown",
+				"reconciliation-needed",
+				"failed"
+			])
+		});
+		return page(rows.slice(0, 250).map((row) => summary.parse(row)), input);
+	}, {
+		enabled: (o) => !!o.audit,
+		scopes: ["mcp:audit"]
+	})
+];
+// src/hosted-authoring/mcp-content.ts
+var name = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:@-]{0,255}$/);
+var owner = {
+	modelId: name,
+	recordId: name
+};
+var existing = {
+	...owner,
+	generation: z.int().nonnegative()
+};
+var values = z.record(name, z.union([
+	z.string().max(5e4),
+	z.number(),
+	z.boolean()
+]));
+var asset = z.strictObject({
+	providerId: name,
+	assetId: name,
+	versionId: z.string().regex(/^[a-f0-9]{64}$/)
+});
+var label = z.string().max(2e3);
+var presentation = z.discriminatedUnion("kind", [
+	z.strictObject({
+		kind: z.literal("image"),
+		alt: label,
+		decorative: z.boolean(),
+		caption: label
+	}),
+	z.strictObject({
+		kind: z.literal("link"),
+		label
+	}),
+	z.strictObject({
+		kind: z.literal("card"),
+		title: label,
+		description: label
+	}),
+	z.strictObject({
+		kind: z.literal("download"),
+		label,
+		showSize: z.boolean(),
+		showType: z.boolean()
+	})
+]);
+var operation = z.discriminatedUnion("kind", [
+	z.strictObject({
+		kind: z.literal("create-entry"),
+		...owner,
+		values
+	}),
+	z.strictObject({
+		kind: z.literal("set-fields"),
+		...existing,
+		values
+	}),
+	z.strictObject({
+		kind: z.literal("clear-field"),
+		...existing,
+		field: name
+	}),
+	z.strictObject({
+		kind: z.literal("reorder"),
+		...existing,
+		field: name,
+		order: z.array(name).max(250)
+	}),
+	z.strictObject({
+		kind: z.literal("link-reference"),
+		...existing,
+		field: name,
+		target: z.strictObject(owner)
+	}),
+	z.strictObject({
+		kind: z.literal("link-asset"),
+		...existing,
+		field: name,
+		asset,
+		presentation: presentation.optional()
+	}),
+	z.strictObject({
+		kind: z.literal("restore-revision"),
+		...existing,
+		revisionId: id
+	}),
+	z.strictObject({
+		kind: z.literal("trash"),
+		...existing
+	}),
+	z.strictObject({
+		kind: z.literal("restore-from-trash"),
+		...owner,
+		revisionId: id
+	}),
+	z.strictObject({
+		kind: z.literal("unpublish-entry"),
+		...existing
+	}),
+	z.strictObject({
+		kind: z.literal("republish-entry"),
+		...existing
+	})
+]);
+var bytes = (v) => new TextEncoder().encode(JSON.stringify(v)).length;
+function limits(context, ops) {
+	const { auth, options } = context;
+	requireMcp(ops.length > 0 && ops.length <= Math.min(250, options.maxOperations ?? 250) && bytes(ops) <= Math.min(15e5, options.maxBytes ?? 15e5), "too_large");
+	requireMcp(auth.has("mcp:edit") && (ops.length === 1 || auth.has("mcp:bulk")));
+	const lifecycle = ops.some((op) => [
+		"trash",
+		"restore-from-trash",
+		"republish-entry",
+		"unpublish-entry"
+	].includes(op.kind));
+	requireMcp(!lifecycle || auth.has("mcp:lifecycle"));
+	return lifecycle || ops.length > 1 || ops.some((op) => !["set-fields", "create-entry"].includes(op.kind) || op.kind === "set-fields" && Object.values(op.values).some((v) => typeof v === "string" && !v.trim()));
+}
+async function prepareContent(context, snapshot, ops, forceReview) {
+	const { options, auth } = context;
+	const review = limits(context, ops) || forceReview;
+	requireMcp(new Set(ops.map((op) => op.recordId)).size === ops.length, "validation");
+	const { store, editorial, saved } = snapshot;
+	const mutations = [];
+	const affected = ops.map((op) => refOf(op.modelId, op.recordId));
+	const effects = [];
+	for (const [index, op] of ops.entries()) {
+		const { modelId, recordId } = op;
+		const entry = affected[index];
+		const model = saved.models.find((m) => m.id === modelId);
+		requireMcp(model && snapshot.visible(modelId, recordId));
+		const old = saved.entries.find((e) => e.id === recordId);
+		if ("generation" in op) requireMcp(old && old.modelId === modelId && old.generation === op.generation, "stale_source");
+		else requireMcp(!old, "stale_source");
+		const use = await options.usage?.(entry, snapshot.source);
+		if (review && op.kind !== "create-entry") requireMcp(use?.complete && use.paths.every((path) => safePath(path) && auth.policy.path(path)));
+		effects.push(use?.paths.filter((p) => safePath(p) && auth.policy.path(p)) ?? []);
+		const field = (fieldId) => {
+			const definition = model.document.fields.find((f) => f.id === fieldId);
+			requireMcp(definition && auth.policy.field(modelId, fieldId, "read", recordId) && auth.policy.field(modelId, fieldId, "edit", recordId), "forbidden_field");
+			if (definition.kind === "asset-use") requireMcp(auth.has("mcp:assets") && options.assets && review);
+			if (definition.kind === "reference" || definition.kind === "reference-list") requireMcp(options.validatePlacement && review);
+			if (old && Object.hasOwn(old.values, fieldId)) requireMcp(Object.hasOwn(snapshot.values(model, recordId, old.values), fieldId));
+			return definition;
+		};
+		if (op.kind === "create-entry" || op.kind === "restore-from-trash") {
+			requireMcp(options.validatePlacement && options.createLimits && options.sourceProject);
+			const capacity = await options.createLimits();
+			requireMcp(saved.entries.filter((e) => e.modelId === modelId).length + ops.filter((o) => o.modelId === modelId && (o.kind === "create-entry" || o.kind === "restore-from-trash")).length <= (model.document.kind === "single" ? 1 : capacity[modelId] ?? 0));
+			const record = op.kind === "create-entry" ? createContentEntryRecord(modelId, op.values, { id: recordId }) : restoredEntry(await workspaceProject(store, options.sourceProject), {
+				entry,
+				revisionId: op.revisionId
+			}, await store.listRemovedEntries(modelId), capacity);
+			if (op.kind === "create-entry") requireMcp(!(await store.listRemovedEntries(modelId)).some((e) => e.entry.recordId === recordId));
+			for (const key of Object.keys(record.values)) field(key);
+			requireMcp(!diagnoseContentEntryCompleteness(model, record).length, "validation");
+			mutations.push({
+				kind: "put-entry",
+				record
+			});
+			continue;
+		}
+		requireMcp(old, "stale_source");
+		if (op.kind === "trash" || op.kind === "unpublish-entry" || op.kind === "republish-entry") {
+			requireMcp(options.sourceProject);
+			for (const key of Object.keys(old.values)) field(key);
+			const site = await workspaceProject(store, options.sourceProject);
+			(op.kind === "trash" ? trashableEntry : op.kind === "unpublish-entry" ? unpublishableEntry : republishableEntry)(site, {
+				entry,
+				expectedGeneration: op.generation
+			});
+			mutations.push({
+				kind: op.kind === "trash" ? "delete-entry" : op.kind === "unpublish-entry" ? "unpublish-entry" : "publish-entry",
+				id: recordId
+			});
+			continue;
+		}
+		let values = {};
+		let clear = [];
+		if (op.kind === "set-fields") values = op.values;
+		if (op.kind === "clear-field") {
+			requireMcp(!field(op.field).required, "validation");
+			clear = [op.field];
+		}
+		if (op.kind === "restore-revision") {
+			values = (await editorial.readRevision({
+				entry,
+				revisionId: op.revisionId
+			})).values;
+			clear = Object.keys(old.values).filter((key) => !Object.hasOwn(values, key));
+		}
+		if (op.kind === "link-reference") {
+			requireMcp(field(op.field).kind === "reference" && snapshot.visible(op.target.modelId, op.target.recordId) && options.validatePlacement);
+			values[op.field] = { ...refOf(op.target.modelId, op.target.recordId) };
+		}
+		if (op.kind === "link-asset") {
+			const prior = op.presentation ?? old.values[op.field];
+			requireMcp(field(op.field).kind === "asset-use" && prior && typeof prior === "object" && !Array.isArray(prior) && auth.policy.asset?.(op.asset));
+			requireMcp(auth.has("mcp:assets") && options.assets && (await options.assets.list(snapshot.source)).some((r) => r.providerId === op.asset.providerId && r.assetId === op.asset.assetId && r.versionId === op.asset.versionId));
+			values[op.field] = {
+				...prior,
+				asset: op.asset
+			};
+		}
+		if (op.kind === "reorder") {
+			const definition = field(op.field);
+			const prior = old.values[op.field];
+			requireMcp(definition.kind === "reference-list" && definition.ordered && Array.isArray(prior) && prior.length === op.order.length && new Set(op.order).size === prior.length && options.validatePlacement);
+			values[op.field] = op.order.map((recordId) => {
+				const item = prior.find((row) => row.recordId === recordId);
+				requireMcp(item);
+				return item;
+			});
+		}
+		const keys = [...Object.keys(values), ...clear];
+		requireMcp(keys.length > 0, "validation");
+		for (const key of keys) field(key);
+		const validation = await editorial.validateFields({
+			entry,
+			expected: String(saved.mutationToken),
+			values,
+			clear
+		});
+		requireMcp(!diagnoseContentEntryCompleteness(model, {
+			...old,
+			values: validation.values
+		}).length, "validation");
+		mutations.push({
+			kind: "put-entry",
+			record: {
+				...old,
+				updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+				values: validation.values
+			}
+		});
+	}
+	const next = await store.transact({
+		operations: mutations,
+		expectedMutationToken: saved.mutationToken
+	});
+	await options.validatePlacement?.(next.models, next.entries, affected);
+	const versions = options.assets && auth.has("mcp:assets") ? await options.assets.list(snapshot.source) : [];
+	for (const entry of affected) {
+		const model = next.models.find((m) => m.id === entry.modelId);
+		const row = next.entries.find((e) => e.id === entry.recordId);
+		if (!row) continue;
+		for (const field of model.document.fields) {
+			if (field.kind !== "asset-use" || !row.values[field.id]) continue;
+			const asset = row.values[field.id].asset;
+			requireMcp(asset && auth.policy.asset?.(asset) && versions.some((v) => v.providerId === asset.providerId && v.assetId === asset.assetId && v.versionId === asset.versionId));
+		}
+	}
+	const counts = {
+		added: 0,
+		changed: 0,
+		removed: 0,
+		skipped: 0,
+		blocked: 0,
+		unchanged: 0
+	};
+	const diff = ops.map(({ modelId, recordId, kind }, index) => {
+		const before = saved.entries.find((e) => e.id === recordId), after = next.entries.find((e) => e.id === recordId);
+		const model = saved.models.find((m) => m.id === modelId);
+		const fields = [.../* @__PURE__ */ new Set([...Object.keys(before?.values ?? {}), ...Object.keys(after?.values ?? {})])].filter((key) => canonicalSerialize(before?.values[key] ?? null) !== canonicalSerialize(after?.values[key] ?? null));
+		const change = !before ? "added" : !after ? "removed" : fields.length || before.lifecycle !== after.lifecycle ? "changed" : "unchanged";
+		counts[change]++;
+		function side(row) {
+			if (!row) return null;
+			const visible = snapshot.values(model, recordId, row.values);
+			const values = fields.filter((f) => Object.hasOwn(row.values, f)).map((f) => {
+				requireMcp(Object.hasOwn(visible, f));
+				return [f, visible[f]];
+			});
+			return {
+				lifecycle: row.lifecycle,
+				values: Object.fromEntries(values)
+			};
+		}
+		return {
+			modelId,
+			recordId,
+			kind,
+			change,
+			before: side(before),
+			after: side(after),
+			paths: effects[index]
+		};
+	});
+	const before = new Map(snapshot.original.records.map((r) => [r.id, r.json]));
+	const after = snapshot.candidate().records;
+	const ids = new Set(after.map((r) => r.id));
+	const change = {
+		expectedMutationToken: snapshot.original.mutationToken,
+		upserts: after.filter((r) => r.json !== before.get(r.id)),
+		deletes: [...before.keys()].filter((key) => !ids.has(key))
+	};
+	for (const record of change.upserts) assertAuthoringRecord(record);
+	requireMcp(change.upserts.every((r) => bytes(r.json) <= 19e5) && bytes(change) <= (options.maxBytes ?? 8e6), "too_large");
+	return {
+		counts,
+		diff,
+		review,
+		change
+	};
+}
+// src/hosted-authoring/mcp-changes.ts
+var duration = 9e5;
+var enabled$1 = (options) => !!options.ledger;
+var writer = (o) => enabled$1(o) && !!o.workspace.commit && !!o.workspace.receipt;
+var uuid = z.uuid();
+var planId = {
+	operationId: uuid,
+	digest: source
+};
+var applySchema = z.strictObject({
+	...planId,
+	idempotencyKey: id
+});
+var stage = {
+	batchId: uuid,
+	parts: z.int().min(1).max(250)
+};
+var part = z.strictObject({
+	...stage,
+	source,
+	index: z.int().min(0).max(249),
+	operations: z.array(operation).min(1).max(25)
+});
+var proposalId = z.string().regex(/^stage-[a-f0-9]{64}$/);
+var select = z.discriminatedUnion("kind", [
+	z.strictObject({
+		kind: z.literal("operations"),
+		operations: z.array(operation).min(1).max(250)
+	}),
+	z.strictObject({
+		kind: z.literal("batch"),
+		...stage,
+		fingerprint: source
+	}),
+	z.strictObject({
+		kind: z.literal("proposal"),
+		proposalId,
+		digest: source
+	})
+]);
+async function batchKey(context, batchId) {
+	return "batch-" + await fingerprint([context.auth.binding, batchId]);
+}
+async function proposal(context, id) {
+	const record = (await context.options.ledger.read(id))?.value;
+	requireMcp(record && record.owner === context.auth.binding && record.actorId === context.auth.grant.userId && record.proposal.id === id, "not_found");
+	const p = record.proposal;
+	requireMcp(Date.parse(p.expiresAt) > Date.now(), "expired");
+	return p;
+}
+async function planDigest(plan) {
+	return fingerprint({
+		actor: plan.actor,
+		grantId: plan.grantId,
+		clientId: plan.clientId,
+		target: plan.target,
+		scopes: plan.scopes,
+		policy: plan.policy,
+		kind: plan.kind,
+		source: plan.source,
+		destination: plan.destination,
+		binding: plan.binding,
+		candidate: plan.candidate,
+		counts: plan.counts,
+		diff: plan.diff,
+		expires: plan.expires,
+		id: plan.id
+	});
+}
+async function createPlan(context, data, review) {
+	const { options, auth } = context;
+	requireMcp(!review || options.reviewOrigin === options.target.issuer && options.reviewerAllowed, "configuration_required");
+	const plan = {
+		...data,
+		target: options.target,
+		id: crypto.randomUUID(),
+		actor: auth.grant.userId,
+		clientId: auth.grant.clientId,
+		grantId: auth.grant.grantId,
+		policy: auth.policy.revision,
+		scopes: auth.scopes,
+		binding: auth.binding,
+		expires: Date.now() + duration,
+		state: review ? "pending" : "ready",
+		digest: ""
+	};
+	plan.digest = await planDigest(plan);
+	requireMcp(bytes(plan) <= 189e4 && plan.diff.every((row) => bytes(row) < 9e4), "too_large");
+	await context.recheck();
+	requireMcp(await options.ledger.write(plan.id, null, plan, plan.expires), "conflict");
+	return describePlan(plan, {});
+}
+function describePlan(plan, paging) {
+	const { id: operationId, source, destination, counts, digest, expires, kind, state, outcome } = plan;
+	const status = expires <= Date.now() && [
+		"pending",
+		"ready",
+		"approved"
+	].includes(state) ? "expired" : state;
+	const diff = page(plan.diff, paging);
+	while (bytes(diff.items) > 9e4 && diff.items.length > 1) {
+		diff.items.pop();
+		diff.nextOffset = (paging.offset ?? 0) + diff.items.length;
+	}
+	const warnings = kind === "publish" ? ["This replaces the entire CMS projection."] : [];
+	if (plan.diff.some((row) => row && typeof row === "object" && Object.hasOwn(row, "superseded"))) warnings.push("This publication discards pending changes in the destination.");
+	return {
+		operationId,
+		kind,
+		state: status,
+		counts,
+		digest,
+		expires,
+		source,
+		destination,
+		outcome,
+		diff,
+		warnings
+	};
+}
+async function loadPlan(context, id, digest) {
+	const row = await context.options.ledger.read(id);
+	const plan = row?.value;
+	requireMcp(row && plan?.id === id && plan.binding === context.auth.binding && (!digest || digest === plan.digest), "not_found");
+	requireMcp(await planDigest(plan) === plan.digest, "stale_source");
+	return {
+		plan,
+		version: row.version
+	};
+}
+async function recheckReview(context, plan) {
+	const verify = context.options.reviewerAllowed;
+	if (plan.reviewer) requireMcp(verify && await verify(plan.reviewer, structuredClone(plan)));
+	await context.recheck();
+	requireMcp(plan.expires > Date.now(), "expired");
+}
+function audit(plan, state, outcome) {
+	const affected = [
+		"added",
+		"removed",
+		"changed"
+	].reduce((sum, key) => sum + (plan.counts[key] ?? 0), 0);
+	return {
+		recorded: Date.now(),
+		actor: plan.actor,
+		reviewer: plan.reviewer ?? null,
+		scopes: plan.scopes,
+		source: plan.source,
+		digest: plan.digest,
+		affected,
+		state,
+		outcome
+	};
+}
+async function claimPlan(context, plan, version, idempotencyKey) {
+	const ledger = context.options.ledger;
+	const key = await fingerprint([
+		plan.target,
+		plan.actor,
+		idempotencyKey
+	]);
+	requireMcp(plan.expires > Date.now() && (plan.state === "ready" || plan.state === "approved" && plan.reviewer), "review_required");
+	await recheckReview(context, plan);
+	const claiming = {
+		...plan,
+		key,
+		state: "applying",
+		audit: audit(plan, "applying", null)
+	};
+	requireMcp(await ledger.write(plan.id, version, claiming, plan.expires, key), "conflict");
+	return loadPlan(context, plan.id, plan.digest);
+}
+async function finish(context, plan, version, state, outcome) {
+	const result = {
+		...plan,
+		state,
+		outcome,
+		audit: audit(plan, state, outcome)
+	};
+	if (!await context.options.ledger.write(plan.id, version, result, plan.expires)) return describePlan((await loadPlan(context, plan.id)).plan, {});
+	return describePlan(result, {});
+}
+async function contentOutcome(context, plan) {
+	if (plan.kind !== "content" || !plan.key || plan.state !== "applying" && plan.state !== "unknown") return;
+	requireMcp(context.auth.has("mcp:edit") && plan.destination === context.options.target.workspaceId);
+	const receipt = await context.options.workspace.receipt?.(plan.id).catch(() => null);
+	if (receipt === plan.digest) return {
+		state: "succeeded",
+		outcome: "saved"
+	};
+	if (plan.state === "applying" && (receipt != null || plan.expires <= Date.now())) return {
+		state: "unknown",
+		outcome: "check_receipt"
+	};
+}
+async function applyContent(input, context) {
+	const { options } = context;
+	const { plan, version } = await loadPlan(context, input.operationId, input.digest);
+	requireMcp(plan.kind === "content");
+	if (plan.key) {
+		requireMcp(plan.key === await fingerprint([
+			plan.target,
+			plan.actor,
+			input.idempotencyKey
+		]), "key_reuse");
+		const result = await contentOutcome(context, plan);
+		if (!result) return describePlan(plan, {});
+		await context.recheck();
+		return finish(context, plan, version, result.state, result.outcome);
+	}
+	const { ops, forceReview } = plan.candidate;
+	const prepared = await prepareContent(context, await context.read(plan.source), ops, forceReview);
+	requireMcp(await fingerprint(prepared.diff) === await fingerprint(plan.diff), "stale_source");
+	requireMcp(!prepared.review || plan.state === "approved", "review_required");
+	const claim = await claimPlan(context, plan, version, input.idempotencyKey);
+	try {
+		await options.workspace.commit(prepared.change, {
+			id: plan.id,
+			digest: plan.digest
+		}, async () => {
+			await recheckReview(context, plan);
+		});
+	} catch (error) {
+		if (error instanceof HostedAuthoringError && error.code === "conflict") return finish(context, claim.plan, claim.version, "failed", "stale_source");
+		if (await options.workspace.receipt(plan.id) !== plan.digest) return finish(context, claim.plan, claim.version, "unknown", "check_receipt");
+	}
+	return finish(context, claim.plan, claim.version, "succeeded", "saved");
+}
+var changeTools = [
+	tool("proposal_create", "Prepare a private text proposal for review. No draft is saved.", z.strictObject({
+		source,
+		modelId: id,
+		recordId: id,
+		values: z.record(id, z.string().max(5e4)),
+		summary: z.string().min(1).max(1e3),
+		idempotencyKey: id
+	}), async (input, context) => {
+		const { auth, options } = context;
+		const snapshot = await context.read(input.source);
+		const { modelId, recordId, values, summary } = input;
+		requireMcp(snapshot.visible(modelId, recordId));
+		const entry = refOf(modelId, recordId);
+		const model = snapshot.saved.models.find((m) => m.id === modelId);
+		requireMcp(model);
+		const fieldIds = model.document.fields.filter((f) => [
+			"text",
+			"markdown",
+			"long-text"
+		].includes(f.kind) && auth.policy.field(modelId, f.id, "read", recordId) && auth.policy.field(modelId, f.id, "propose", recordId)).map((f) => f.id);
+		const result = await createContentAiStager({
+			owner: auth.binding,
+			providerLabel: "hosted-authoring-mcp",
+			actor: { id: auth.grant.userId },
+			boundary: () => snapshot.editorial,
+			validationIdentity: async () => input.source,
+			proposer: null,
+			canApply: false,
+			createId: () => crypto.randomUUID(),
+			contentFields: [{
+				providerId: entry.providerId,
+				modelId,
+				fieldIds
+			}],
+			ttlMs: duration,
+			store: {
+				async create(record) {
+					requireMcp(await options.ledger.write(record.proposal.id, null, record, Date.parse(record.proposal.expiresAt)), "conflict");
+				},
+				async read(id) {
+					return (await options.ledger.read(id))?.value ?? null;
+				}
+			}
+		}).stage({
+			entry,
+			expected: String(snapshot.saved.mutationToken),
+			values,
+			summary,
+			preparationKey: input.idempotencyKey
+		}, { beforePersist: context.recheck });
+		requireMcp(result.status === "proposed" && result.proposal.validationPolicy === input.source, "validation");
+		return {
+			proposalId: result.proposal.id,
+			digest: result.proposal.candidateDigest,
+			expires: result.proposal.expiresAt
+		};
+	}, {
+		enabled: enabled$1,
+		writes: true,
+		scopes: ["mcp:propose"],
+		idempotent: true
+	}),
+	tool("proposal_get", "Read the status of this grant's private proposal.", z.strictObject({ proposalId }), async (input, context) => {
+		const p = await proposal(context, input.proposalId);
+		return {
+			proposalId: p.id,
+			digest: p.candidateDigest,
+			expires: p.expiresAt,
+			state: p.validationPolicy === (await context.read()).source ? "open" : "stale"
+		};
+	}, {
+		enabled: enabled$1,
+		scopes: ["mcp:propose"]
+	}),
+	tool("bulk_stage", "Stage one immutable ordered part of a private content plan.", part, async (input, context) => {
+		const { options } = context;
+		await context.read(input.source);
+		const key = await batchKey(context, input.batchId);
+		const prior = await options.ledger.read(key);
+		const batch = prior ? prior.value : {
+			source: input.source,
+			parts: input.parts,
+			expires: Date.now() + duration,
+			chunks: []
+		};
+		requireMcp(batch.expires > Date.now() && batch.source === input.source && batch.parts === input.parts && input.index <= batch.chunks.length && input.index < batch.parts, "stale_source");
+		const previous = batch.chunks[input.index];
+		if (previous) requireMcp(await fingerprint(previous) === await fingerprint(input.operations), "conflict");
+		else {
+			batch.chunks.push(input.operations);
+			limits(context, batch.chunks.flat());
+			await context.recheck();
+			requireMcp(await options.ledger.write(key, prior?.version ?? null, batch, batch.expires), "conflict");
+		}
+		return {
+			index: input.index,
+			partFingerprint: await fingerprint(input.operations),
+			fingerprint: await fingerprint(batch),
+			expires: batch.expires,
+			complete: batch.chunks.length === batch.parts
+		};
+	}, {
+		enabled: writer,
+		writes: true,
+		scopes: ["mcp:edit", "mcp:bulk"],
+		idempotent: true
+	}),
+	tool("content_plan", "Validate one atomic saved-content plan, without publishing.", z.strictObject({
+		source,
+		selection: select
+	}), async ({ source, selection }, context) => {
+		const snapshot = await context.read(source);
+		let ops;
+		if (selection.kind === "batch") {
+			requireMcp(context.auth.has("mcp:bulk"));
+			const batch = (await context.options.ledger.read(await batchKey(context, selection.batchId)))?.value;
+			requireMcp(batch && batch.expires > Date.now() && batch.source === source && batch.parts === selection.parts && batch.chunks.length === batch.parts && await fingerprint(batch) === selection.fingerprint, "stale_source");
+			ops = batch.chunks.flat();
+		} else if (selection.kind === "proposal") {
+			requireMcp(context.auth.has("mcp:propose"));
+			const p = await proposal(context, selection.proposalId);
+			requireMcp(p.candidateDigest === selection.digest && p.validationPolicy === source && p.expected === String(snapshot.saved.mutationToken), "stale_source");
+			const old = snapshot.saved.entries.find((e) => e.id === p.entry.recordId && e.modelId === p.entry.modelId);
+			requireMcp(old);
+			ops = [{
+				kind: "set-fields",
+				modelId: old.modelId,
+				recordId: old.id,
+				generation: old.generation,
+				values: p.values
+			}];
+		} else ops = selection.operations;
+		const forceReview = selection.kind !== "operations";
+		const { counts, diff, review } = await prepareContent(context, snapshot, ops, forceReview);
+		return createPlan(context, {
+			kind: "content",
+			source,
+			destination: context.options.target.workspaceId,
+			counts,
+			diff,
+			candidate: {
+				ops,
+				forceReview
+			}
+		}, review);
+	}, {
+		enabled: writer,
+		writes: true,
+		scopes: ["mcp:edit"]
+	}),
+	tool("content_apply", "Save the exact validated plan once. Never publishes.", applySchema, applyContent, {
+		enabled: writer,
+		writes: true,
+		scopes: ["mcp:edit"],
+		destructive: true,
+		idempotent: true
+	}),
+	tool("operation_get", "Read a private operation status and one page of its exact diff.", z.strictObject({
+		operationId: uuid,
+		...paging
+	}), async (input, context) => {
+		const { plan } = await loadPlan(context, input.operationId);
+		return describePlan({
+			...plan,
+			...await contentOutcome(context, plan)
+		}, input);
+	}, {
+		enabled: enabled$1,
+		anyScope: ["mcp:edit", "mcp:publish"]
+	}),
+	tool("review_request", "Return a private link. Only the signed-in reviewer can approve.", z.strictObject(planId), async (input, context) => {
+		const { plan } = await loadPlan(context, input.operationId, input.digest);
+		requireMcp(plan.state === "pending" && plan.expires > Date.now(), "expired");
+		const origin = new URL(context.options.reviewOrigin);
+		requireMcp(origin.origin === context.options.reviewOrigin && origin.origin === plan.target.issuer);
+		return {
+			operationId: plan.id,
+			expires: plan.expires,
+			reviewUrl: origin.origin + "/projects/" + encodeURIComponent(plan.target.projectId) + "/mcp/reviews/" + plan.id
+		};
+	}, {
+		enabled: (o) => enabled$1(o) && o.reviewOrigin === o.target.issuer && !!o.reviewerAllowed,
+		anyScope: ["mcp:edit", "mcp:publish"]
+	})
+];
+// src/hosted-authoring/mcp-publish.ts
+var enabled = (o) => !!o.publish && o.reviewOrigin === o.target.issuer && !!o.reviewerAllowed && !!o.ledger && !!o.workspace.commit && !!o.workspace.receipt;
+var storageOf = async (publisher) => typeof publisher.storage === "function" ? publisher.storage() : publisher.storage;
+async function prepare(context, source, storage) {
+	const snapshot = await context.read(source);
+	const publisher = context.options.publish;
+	const input = await publisher.source(async (domain) => {
+		requireMcp(domain === "content");
+		return structuredClone(snapshot.original.records);
+	});
+	const provider = await hostedProviderFromContentRecords(snapshot.original.records, publisher.providerId);
+	requireMcp(await fingerprint(input.providers) === await fingerprint([provider]), "stale_source");
+	const head = await storage.readHead();
+	const promoted = promoteNewDrafts(input, head);
+	const plan = await planComposerPublish(promoted.source, {
+		...publisher,
+		storage
+	});
+	requireMcp(plan.target.headVersion === head.version, "stale_source");
+	const { policy } = context.auth;
+	const versions = context.auth.has("mcp:assets") && context.options.assets ? await context.options.assets.list(source) : [];
+	for (const pending of head.state.lifecycleChanges ?? []) requireMcp(pending.entry.providerId === publisher.providerId && snapshot.visible(pending.entry.modelId, pending.entry.recordId));
+	for (const group of [
+		...head.baselineProviders,
+		...head.state.providers,
+		...promoted.source.providers
+	]) {
+		requireMcp(group.providerId === publisher.providerId && group.models.every((m) => policy.model(m.id)));
+		for (const row of group.entries) {
+			requireMcp(snapshot.visible(row.modelId, row.id));
+			const model = group.models.find((m) => m.id === row.modelId);
+			const visible = snapshot.values(model, row.id, row.values, group.providerId);
+			requireMcp(Object.keys(row.values).every((key) => Object.hasOwn(visible, key)));
+			for (const field of model.document.fields) {
+				if (field.kind !== "asset-use" || !row.values[field.id]) continue;
+				const asset = row.values[field.id].asset;
+				requireMcp(asset && versions.some((v) => v.providerId === asset.providerId && v.assetId === asset.assetId && v.versionId === asset.versionId));
+			}
+			if (group === promoted.source.providers[0] && row.lifecycle === "published") requireMcp(!diagnoseContentEntryCompleteness(model, row).length, "validation");
+		}
+	}
+	async function validatePublication() {
+		if (!context.options.validateContentField) return;
+		for (const row of promoted.source.providers[0].entries) {
+			if (row.lifecycle !== "published") continue;
+			const local = snapshot.saved.entries.find((e) => e.id === row.id && e.modelId === row.modelId);
+			const model = snapshot.saved.models.find((m) => m.id === row.modelId);
+			requireMcp(local && model, "stale_source");
+			requireMcp(!(await snapshot.store.validateEntryValues({
+				...local,
+				lifecycle: "published"
+			}, model, void 0, "publish")).length, "validation");
+		}
+	}
+	await validatePublication();
+	const promotions = await Promise.all(promoted.promoted.map(async (id) => {
+		const entry = snapshot.saved.entries.find((row) => row.id === id);
+		return {
+			id,
+			modelId: entry.modelId,
+			generation: entry.generation,
+			digest: await fingerprint(contentEntryDigest(entry))
+		};
+	}));
+	const diff = [];
+	for (const change of plan.entries) {
+		const uses = await context.options.usage?.(refOf(change.entry.modelId, change.entry.recordId), source);
+		requireMcp(uses?.complete && uses.paths.every((p) => safePath(p) && policy.path(p)));
+		const values = (rows) => {
+			const row = rows.find((r) => r.id === change.entry.recordId && r.modelId === change.entry.modelId);
+			return row ? {
+				lifecycle: row.lifecycle,
+				values: Object.fromEntries(change.fields.filter((key) => Object.hasOwn(row.values, key)).map((key) => [key, row.values[key]]))
+			} : null;
+		};
+		diff.push({
+			...change,
+			paths: uses.paths,
+			before: values(head.baselineProviders[0]?.entries ?? []),
+			after: values(promoted.source.providers[0].entries)
+		});
+	}
+	if (plan.supersededStoreDrafts?.length) {
+		diff.push({ superseded: plan.supersededStoreDrafts });
+		const working = head.state.providers[0]?.entries ?? [];
+		const baseline = head.baselineProviders[0]?.entries ?? [];
+		for (const id of new Set([...working, ...baseline].map((row) => row.id))) {
+			const old = working.find((row) => row.id === id);
+			const prior = baseline.find((row) => row.id === id);
+			if (await fingerprint(old?.values ?? null) === await fingerprint(prior?.values ?? null) && old?.lifecycle === prior?.lifecycle) continue;
+			const modelId = (old ?? prior).modelId;
+			const uses = await context.options.usage?.(refOf(modelId, id), source);
+			requireMcp(uses?.complete && uses.paths.every((p) => safePath(p) && policy.path(p)));
+			const replacement = promoted.source.providers[0].entries.find((row) => row.id === id);
+			const side = (row) => row ? {
+				values: row.values,
+				lifecycle: row.lifecycle
+			} : null;
+			diff.push({
+				kind: "supersede",
+				modelId,
+				recordId: id,
+				paths: uses.paths,
+				before: side(old),
+				after: side(replacement)
+			});
+		}
+	}
+	diff.push({
+		models: plan.models,
+		target: plan.target,
+		next: plan.next
+	});
+	requireMcp(!/data:|<\/?[a-z][^>]*>|bearer\s|https?:\/\/[^/\s"]+@/i.test(JSON.stringify(diff)));
+	return {
+		candidate: {
+			plan,
+			promotions
+		},
+		diff,
+		input: promoted.source,
+		token: snapshot.original.mutationToken,
+		validatePublication
+	};
+}
+async function publicationCurrent(context, plan) {
+	const publisher = context.options.publish;
+	if (!publisher || publisher.destination !== plan.destination) return false;
+	const prepared = await prepare(context, plan.source, await storageOf(publisher));
+	return await fingerprint(prepared.candidate) === await fingerprint(plan.candidate) && await fingerprint(prepared.diff) === await fingerprint(plan.diff);
+}
+/** CMS publication and editor bookkeeping are different commits. A retry here never calls the publisher. */
+async function reconcile(context, storage, plan, version) {
+	const { options, recheck } = context;
+	const { plan: publication, promotions } = plan.candidate;
+	const digest = publication.digest;
+	const receipt = await storage.readReceipt(COMPOSER_PUBLISH_ACTOR, digest);
+	if (!receipt || receipt.fingerprint !== digest || receipt.result.publishedBy !== plan.actor) return finish(context, plan, version, "unknown", "check_publisher_receipt");
+	try {
+		await recheck();
+		await options.publish.record({
+			actorId: receipt.result.publishedBy,
+			digest
+		});
+		if (promotions.length && await options.workspace.receipt(plan.id) !== plan.digest) {
+			const snapshot = await context.read();
+			const current = await storage.readHead();
+			requireMcp(current.state.integrationFence === receipt.result.state.integrationFence && current.state.baseline.contentDigest === receipt.result.state.baseline.contentDigest);
+			for (const prior of promotions) {
+				const row = snapshot.saved.entries.find((entry) => entry.id === prior.id && entry.modelId === prior.modelId);
+				requireMcp(row && row.lifecycle === "draft" && row.generation === prior.generation && await fingerprint(contentEntryDigest(row)) === prior.digest);
+			}
+			await markWorkspaceEntriesPublished(snapshot.store, promotions.map((p) => p.id), 1);
+			const before = new Map(snapshot.original.records.map((row) => [row.id, row.json]));
+			const upserts = snapshot.candidate().records.filter((row) => before.get(row.id) !== row.json);
+			requireMcp(upserts.length);
+			await options.workspace.commit({
+				expectedMutationToken: snapshot.original.mutationToken,
+				upserts,
+				deletes: []
+			}, {
+				id: plan.id,
+				digest: plan.digest
+			}, recheck);
+		}
+	} catch {
+		return finish(context, plan, version, "reconciliation-needed", "applied-to-CMS");
+	}
+	return finish(context, plan, version, "succeeded", "applied-to-CMS");
+}
+var publishTools = [tool("publish_plan", "Review all pending changes to the entire CMS projection.", z.strictObject({ source }), async ({ source }, context) => {
+	const publisher = context.options.publish;
+	const { candidate, diff } = await prepare(context, source, await storageOf(publisher));
+	if (candidate.plan.upToDate) return {
+		state: "up-to-date",
+		counts: candidate.plan.counts
+	};
+	return createPlan(context, {
+		source,
+		kind: "publish",
+		destination: publisher.destination,
+		diff,
+		candidate,
+		counts: candidate.plan.counts
+	}, true);
+}, {
+	enabled,
+	scopes: ["mcp:publish"],
+	writes: true
+}), tool("publish_apply", "Apply one independently reviewed whole CMS publication. Build and deployment require separate evidence.", applySchema, async (input, context) => {
+	const publisher = context.options.publish;
+	const { plan, version } = await loadPlan(context, input.operationId, input.digest);
+	requireMcp(plan.kind === "publish" && plan.destination === publisher.destination && plan.reviewer);
+	const storage = await storageOf(publisher);
+	if (plan.key) {
+		requireMcp(plan.key === await fingerprint([
+			plan.target,
+			plan.actor,
+			input.idempotencyKey
+		]), "key_reuse");
+		if (plan.state === "succeeded" || plan.state === "failed") return describePlan(plan, {});
+		return reconcile(context, storage, plan, version);
+	}
+	const prepared = await prepare(context, plan.source, storage);
+	requireMcp(await fingerprint(prepared.candidate) === await fingerprint(plan.candidate) && await fingerprint(prepared.diff) === await fingerprint(plan.diff), "stale_source");
+	const claim = await claimPlan(context, plan, version, input.idempotencyKey);
+	let refusedByPolicy = false;
+	const guarded = {
+		readHead: () => storage.readHead(),
+		readReceipt: (actor, key) => storage.readReceipt(actor, key),
+		readSnapshot: (id) => storage.readSnapshot(id),
+		readPublication: (id) => storage.readPublication(id),
+		readRevision: (id) => storage.readRevision(id),
+		listRevisions: (entry, page) => storage.listRevisions(entry, page),
+		async commit(change) {
+			try {
+				await prepared.validatePublication();
+			} catch (error) {
+				refusedByPolicy = true;
+				throw error;
+			}
+			requireMcp(await context.options.workspace.current() === prepared.token, "stale_source");
+			await recheckReview(context, plan);
+			return storage.commit(change);
+		}
+	};
+	try {
+		await applyComposerPublish(prepared.input, prepared.candidate.plan.digest, {
+			...publisher,
+			storage: guarded,
+			source: "hosted-authoring-mcp",
+			actorId: plan.actor
+		});
+	} catch (error) {
+		if (refusedByPolicy) return finish(context, claim.plan, claim.version, "failed", "validation");
+		if (error instanceof HostedContentError && error.code === "baseline-conflict") return finish(context, claim.plan, claim.version, "failed", "stale_source");
+	}
+	return reconcile(context, storage, claim.plan, claim.version);
+}, {
+	enabled,
+	scopes: ["mcp:publish"],
+	writes: true,
+	destructive: true,
+	idempotent: true
+})];
+// src/hosted-authoring/mcp.ts
+var perspective = z.enum(["saved", "published"]);
+var entry = {
+	modelId: id,
+	recordId: id
+};
+var tools = [
+	...changeTools,
+	...publishTools,
+	...assetTools,
+	tool("guide", "Start here. Read current source, permissions and review requirements.", z.strictObject({}), async (_, { options, auth, read }) => ({
+		source: (await read()).source,
+		scopes: auth.scopes,
+		perspectives: ["saved", "published"],
+		tools: tools.filter((t) => t.available(options, auth)).map((t) => t.descriptor.name),
+		missingScopes: AUTHORING_SCOPES.filter((s) => !auth.has(s)),
+		limitations: [
+			"No asset replacement, trash or promotion.",
+			...!options.publish ? ["Publication is unavailable."] : [],
+			...!options.assets?.decode || !options.assets.stage ? ["Private uploads are unavailable."] : []
+		],
+		review: "Use the signed-in project console for approval. Manage app permissions in Connected apps. Account and team settings are unavailable through MCP."
+	})),
+	tool("workspace_status", "Status of visible saved records and the latest publication evidence.", z.strictObject({}), async (_, { read }) => {
+		const { saved, published, source, visible, values } = await read();
+		const counts = {
+			draft: 0,
+			unchanged: 0,
+			lifecycle: 0
+		};
+		for (const row of saved.entries) {
+			if (!visible(row.modelId, row.id)) continue;
+			const previous = published?.entries.find((item) => item.modelId === row.modelId && item.id === row.id);
+			const model = saved.models.find((item) => item.id === row.modelId);
+			if (previous && previous.lifecycle !== row.lifecycle) counts.lifecycle++;
+			else if (previous && canonicalSerialize(values(model, row.id, row.values)) === canonicalSerialize(values(model, row.id, previous.values))) counts.unchanged++;
+			else counts.draft++;
+		}
+		for (const previous of published?.entries ?? []) if (visible(previous.modelId, previous.id) && !saved.entries.some((row) => row.id === previous.id && row.modelId === previous.modelId)) counts.lifecycle++;
+		return {
+			source,
+			counts,
+			coverage: "visible",
+			active: published?.active ?? false,
+			integration: published?.integration ?? "unknown",
+			lastVerifiedAt: published?.lastVerifiedAt ?? null
+		};
+	}),
+	tool("models_list", "Visible models and fields by perspective.", z.strictObject({
+		source,
+		perspective,
+		...paging
+	}), async (input, { auth, read, options }) => {
+		const models = (await read(input.source))[input.perspective]?.models ?? [];
+		return {
+			source: input.source,
+			perspective: input.perspective,
+			...page(models.filter((m) => auth.policy.model(m.id)).map((model) => ({
+				modelId: model.id,
+				name: model.document.name,
+				fields: model.document.fields.filter((f) => auth.policy.field(model.id, f.id, "read")).map((f) => ({
+					id: f.id,
+					label: f.label,
+					kind: f.kind,
+					required: f.required,
+					editable: input.perspective === "saved" && auth.has("mcp:edit") && !!options.ledger && !!options.workspace.commit && !!options.workspace.receipt && (f.kind !== "asset-use" || !!options.assets && auth.has("mcp:assets")) && !["list", "object"].includes(f.kind) && auth.policy.field(model.id, f.id, "edit")
+				}))
+			})), input)
+		};
+	}),
+	tool("entries_list", "Visible entries of a model at a fixed source.", z.strictObject({
+		source,
+		perspective,
+		modelId: id,
+		...paging
+	}), async (input, { read, auth }) => {
+		const snapshot = await read(input.source);
+		const data = snapshot[input.perspective];
+		const model = data?.models.find((m) => m.id === input.modelId);
+		requireMcp(data && model && auth.policy.model(model.id), "not_found");
+		return {
+			source: input.source,
+			perspective: input.perspective,
+			...page(data.entries.filter((row) => row.modelId === model.id && snapshot.visible(model.id, row.id)).map((row) => snapshot.summary(row, model)), input)
+		};
+	}),
+	tool("entry_get", "Visible values and generation at a fixed source.", z.strictObject({
+		source,
+		perspective,
+		...entry
+	}), async (input, { read }) => {
+		const snapshot = await read(input.source);
+		const data = snapshot[input.perspective];
+		const model = data?.models.find((m) => m.id === input.modelId);
+		const row = data?.entries.find((item) => item.modelId === input.modelId && item.id === input.recordId);
+		requireMcp(row && model && snapshot.visible(model.id, row.id), "not_found");
+		return {
+			source: input.source,
+			perspective: input.perspective,
+			...snapshot.summary(row, model),
+			values: snapshot.values(model, row.id, row.values)
+		};
+	}),
+	tool("entry_history", "List revisions, read one or compare two saved revisions.", z.strictObject({
+		source,
+		...entry,
+		query: z.discriminatedUnion("kind", [
+			z.strictObject({
+				kind: z.literal("list"),
+				cursor: id.optional(),
+				limit: paging.limit
+			}),
+			z.strictObject({
+				kind: z.literal("read"),
+				revisionId: id
+			}),
+			z.strictObject({
+				kind: z.literal("diff"),
+				from: id,
+				to: id
+			})
+		])
+	}), async ({ modelId, recordId, source, query }, { read }) => {
+		const snapshot = await read(source);
+		const model = snapshot.saved.models.find((m) => m.id === modelId);
+		requireMcp(model && snapshot.visible(modelId, recordId), "not_found");
+		const entry = refOf(modelId, recordId);
+		if (query.kind === "list") {
+			const result = await snapshot.editorial.listRevisions({
+				entry,
+				cursor: query.cursor,
+				limit: query.limit ?? 25
+			});
+			return {
+				source,
+				revisions: result.revisions.map(({ id, createdAt }) => ({
+					id,
+					createdAt
+				})),
+				nextCursor: result.nextCursor
+			};
+		}
+		const values = async (revisionId) => snapshot.values(model, recordId, (await snapshot.editorial.readRevision({
+			entry,
+			revisionId
+		})).values);
+		if (query.kind === "read") return {
+			source,
+			revisionId: query.revisionId,
+			values: await values(query.revisionId)
+		};
+		const before = await values(query.from), after = await values(query.to);
+		return {
+			source,
+			changes: [.../* @__PURE__ */ new Set([...Object.keys(before), ...Object.keys(after)])].filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key])).map((field) => ({
+				field,
+				before: before[field],
+				after: after[field]
+			}))
+		};
+	}),
+	tool("routes_list", "Visible routes for this source.", z.strictObject({
+		source,
+		perspective,
+		...paging
+	}), async (input, { read, options, auth }) => {
+		await read(input.source);
+		return {
+			source: input.source,
+			perspective: input.perspective,
+			...page((await options.routes(input.perspective, input.source)).filter((p) => safePath(p) && auth.policy.path(p)), input)
+		};
+	}, { enabled: (options) => !!options.routes }),
+	tool("usage_get", "Visible saved uses. Partial coverage cannot prove removal is safe.", z.strictObject({
+		source,
+		...entry,
+		...paging
+	}), async (input, { read, options, auth }) => {
+		const snapshot = await read(input.source);
+		requireMcp(snapshot.visible(input.modelId, input.recordId) && snapshot.saved.entries.some((e) => e.modelId === input.modelId && e.id === input.recordId), "not_found");
+		const uses = await options.usage?.(refOf(input.modelId, input.recordId), input.source);
+		const paths = uses?.paths.filter((p) => safePath(p) && auth.policy.path(p)) ?? [];
+		return {
+			source: input.source,
+			coverage: !uses ? "unknown" : uses.complete && paths.length === uses.paths.length ? "complete" : "partial",
+			...page(paths, input)
+		};
+	}),
+	tool("preview", "Short-lived render diagnostics for one saved route.", z.strictObject({
+		source,
+		path: id
+	}), async ({ source, path }, { read, auth, options }) => {
+		await read(source);
+		requireMcp(safePath(path) && auth.policy.path(path), "not_found");
+		const result = await options.preview(path, source);
+		const now = Date.now();
+		requireMcp(result.source === source && result.expiresAt > now && result.expiresAt <= now + 9e5, "stale_source");
+		return {
+			source,
+			expiresAt: result.expiresAt,
+			issues: result.issues.slice(0, 25).map((i) => [
+				"missing-entry",
+				"missing-asset",
+				"missing-field",
+				"invalid-route",
+				"incomplete"
+			].includes(i) ? i : "render-error")
+		};
+	}, { enabled: (options) => !!options.preview })
+];
+function createHostedAuthoringMcpSession(options) {
+	let binding;
+	async function current() {
+		const auth = await access(options);
+		binding ??= auth.binding;
+		requireMcp(binding === auth.binding);
+		return auth;
+	}
+	return {
+		async list() {
+			try {
+				const auth = await current();
+				return { tools: tools.filter((t) => t.available(options, auth)).map((t) => structuredClone(t.descriptor)) };
+			} catch {
+				return null;
+			}
+		},
+		async call(name, args) {
+			try {
+				const auth = await current();
+				const selected = tools.find((t) => t.descriptor.name === name);
+				requireMcp(selected?.available(options, auth) && selected);
+				const result = await selected.run(args, {
+					options,
+					auth,
+					recheck: async () => {
+						await current();
+					},
+					async read(expected) {
+						const snapshot = await capture(options, auth);
+						requireMcp(expected === void 0 || snapshot.source === expected, "stale_source");
+						return snapshot;
+					}
+				});
+				await current();
+				const envelope = {
+					ok: true,
+					data: result
+				};
+				const text = JSON.stringify(envelope);
+				requireMcp(new TextEncoder().encode(JSON.stringify([text, envelope])).length <= 261120, "too_large");
+				return JSON.parse(text);
+			} catch (error) {
+				if (error instanceof McpRefusal && error.message === "configuration_required") return {
+					ok: false,
+					error: {
+						code: error.message,
+						recovery: "stop",
+						message: "Ask the workspace operator to verify initialization and schema."
+					}
+				};
+				return mcpToolFailure(error instanceof McpRefusal ? error.message : error instanceof EditorialError && error.code === "not-found" ? "not_found" : "unsupported");
+			}
+		}
+	};
+}
+/** A host resolves the app token against the registered issuer for every check, including at commit. */
+function createHostedAuthoringMcpHandler(host) {
+	const { issuer, resource } = host.target;
+	const url = new URL(resource);
+	if (url.origin !== issuer || url.pathname === "/mcp" || url.pathname === "/" || resource !== issuer + url.pathname) throw new TypeError("Use a distinct authoring resource on the issuer origin.");
+	const challenge = "Bearer resource_metadata=\"" + issuer + "/.well-known/oauth-protected-resource" + url.pathname + "\"";
+	return async (request) => {
+		if (new URL(request.url).origin + new URL(request.url).pathname !== resource) return new Response(null, { status: 404 });
+		const header = request.headers.get("authorization");
+		const resolve = () => header && /^Bearer (?!zcb_)\S+$/.test(header) ? host.resolve(new Request(resource, { headers: { authorization: header } })) : Promise.resolve(null);
+		let denied;
+		const response = await createStreamableHttpMcpHandler({
+			allowedOrigins: host.allowedOrigins,
+			authoring: true,
+			challenge,
+			async authenticate() {
+				const grant = await resolve();
+				if (grant instanceof Response) {
+					denied = grant;
+					return null;
+				}
+				if (!grant) return null;
+				const options = {
+					...host,
+					authorize: async () => grant
+				};
+				try {
+					await access(options);
+				} catch {
+					denied = Response.json({ error: "insufficient_scope" }, {
+						status: 403,
+						headers: {
+							"cache-control": "no-store",
+							"www-authenticate": challenge + ", error=\"insufficient_scope\""
+						}
+					});
+					return null;
+				}
+				return createHostedAuthoringMcpSession({
+					...options,
+					authorize: async () => {
+						const current = await resolve();
+						return current instanceof Response || current?.grantId !== grant.grantId || current?.userId !== grant.userId || current.clientId !== grant.clientId ? null : current;
+					}
+				});
+			},
+			session: (session) => session
+		})(request);
+		return denied ?? response;
+	};
+}
+// src/hosted-authoring/mcp-review.ts
+var headers = {
+	"cache-control": "private, no-store, no-transform",
+	"referrer-policy": "same-origin",
+	"x-content-type-options": "nosniff"
+};
+var emptyResponse = (status) => new Response(null, {
+	status,
+	headers
+});
+function createHostedAuthoringReviewHandler(options) {
+	const prefix = "/projects/" + encodeURIComponent(options.target.projectId) + "/mcp/reviews/";
+	return async (request, env) => {
+		const url = new URL(request.url);
+		if (!url.pathname.startsWith(prefix)) return null;
+		const id = url.pathname.slice(prefix.length);
+		if (!/^[0-9a-f-]{36}$/.test(id) || env.AUTH_ORIGIN !== options.target.issuer) return emptyResponse(404);
+		if (request.method !== "GET" && request.method !== "POST") return emptyResponse(405);
+		if (request.headers.has("authorization")) return emptyResponse(403);
+		try {
+			return await options.console.withReview(request, env, options.target.projectId, "member", async ({ actor, sign }) => {
+				const ledger = options.ledger;
+				if (!ledger) return emptyResponse(503);
+				const row = await ledger.read(id);
+				const plan = row?.value;
+				if (!row || plan?.id !== id || await fingerprint(plan.target) !== await fingerprint(options.target) || plan.digest !== await planDigest(plan)) return emptyResponse(404);
+				const denied = () => request.method === "GET" ? options.console.reviewPage(request, env, {
+					projectId: options.target.projectId,
+					href: url.pathname,
+					state: "denied",
+					kind: "content",
+					digest: "",
+					client: "",
+					environment: "",
+					destination: "",
+					counts: {},
+					offset: 0,
+					total: 0,
+					rows: [],
+					csrf: null
+				}) : emptyResponse(403);
+				if (plan.kind === "publish" && actor.role !== "admin" || !await options.permits(actor, structuredClone(plan))) return denied();
+				const host = {
+					...options,
+					authorize: () => options.current(structuredClone(plan))
+				};
+				const auth = await access(host).catch(() => null);
+				if (!auth || auth.binding !== plan.binding) return denied();
+				const freshPlan = async () => {
+					const snapshot = await capture(host, auth);
+					if (snapshot.source !== plan.source) return false;
+					return plan.kind !== "publish" || publicationCurrent({
+						auth,
+						options: host,
+						read: async () => snapshot,
+						recheck: async () => {
+							await access(host);
+						}
+					}, plan).catch(() => false);
+				};
+				let state = plan.state;
+				if (state === "pending" || state === "approved") {
+					if (plan.expires <= Date.now()) state = "expired";
+					else if (!await freshPlan()) state = "stale";
+				}
+				const binding = JSON.stringify([
+					plan.id,
+					plan.digest,
+					row.version
+				]);
+				if (request.method === "POST") {
+					if (state !== "pending") return emptyResponse(409);
+					if (request.headers.get("content-type")?.split(";")[0] !== "application/x-www-form-urlencoded") return emptyResponse(415);
+					return options.console.withReview(request, env, plan.target.projectId, plan.kind === "publish" ? "admin" : "member", async (session) => {
+						const fresh = session.actor;
+						const decision = await session.decision(binding);
+						if (decision !== "approve" && decision !== "reject" || fresh.userId !== actor.userId || !await options.permits(fresh, structuredClone(plan)) || (await access(host)).binding !== plan.binding) return emptyResponse(403);
+						if (!await freshPlan() || plan.expires <= Date.now() || !await ledger.write(id, row.version, {
+							...plan,
+							reviewer: fresh.userId,
+							state: decision === "approve" ? "approved" : "rejected"
+						}, plan.expires)) return emptyResponse(409);
+						return new Response(null, {
+							status: 303,
+							headers: {
+								...headers,
+								location: url.pathname
+							}
+						});
+					});
+				}
+				const offset = Number(url.searchParams.get("offset") ?? 0);
+				if (!Number.isSafeInteger(offset) || offset < 0 || offset % 25 || offset && offset >= plan.diff.length) return emptyResponse(400);
+				state = (await contentOutcome({
+					auth,
+					options: host
+				}, plan))?.state ?? state;
+				return options.console.reviewPage(request, env, {
+					projectId: plan.target.projectId,
+					href: url.pathname,
+					kind: plan.kind,
+					environment: plan.target.environment,
+					destination: plan.destination,
+					client: plan.clientId,
+					state,
+					digest: plan.digest,
+					counts: plan.counts,
+					offset,
+					total: plan.diff.length,
+					rows: plan.diff.slice(offset, offset + 25),
+					csrf: state === "pending" ? await sign(binding) : null
+				});
+			});
+		} catch {
+			return emptyResponse(503);
+		}
+	};
+}
 // src/hosted-authoring/server.ts
 var HOSTED_AUTHORING_DOMAINS = [
 	"content",
@@ -10582,6 +12935,7 @@ var refuse = (status, code, message, extra = {}) => json(status, {
 });
 function createHostedAuthoringServer(options) {
 	const base = `/${options.basePath.replace(/^\/+|\/+$/g, "")}`;
+	const adminPages = parseAdminPages(options.adminPages?.pages);
 	const store = createD1HostedAuthoringStore(options.db, { domains: options.domains ?? HOSTED_AUTHORING_DOMAINS });
 	const maxBody = options.maxBodyBytes ?? 16777216;
 	let ready = null;
@@ -10626,12 +12980,19 @@ function createHostedAuthoringServer(options) {
 	}
 	async function route(request, path) {
 		const method = request.method;
+		const custom = path.length === 1 && path[0] === "admin-pages";
 		const assetRoute = path[0] === "providers" && path[1] === "assets" && path.length === 2;
 		const provider = !assetRoute && path[0] === "providers" && options.providers && path.length === 2;
-		const action = assetRoute ? hostedAssetAction(request.headers.get(HOSTED_ASSET_HEADERS.operation)) : provider ? hostedProviderAction(path[1], request.headers.get("x-zudo-composer-operation")) ?? "read" : path[0] === "publish" && path[1] === "apply" ? "publish" : method === "GET" || method === "HEAD" || path[0] === "publish" && path[1] === "plan" || path[0] === "pages" && path.length === 1 ? "read" : "write";
+		const action = custom && adminPages.length > 0 ? "read" : assetRoute ? hostedAssetAction(request.headers.get(HOSTED_ASSET_HEADERS.operation)) : provider ? hostedProviderAction(path[1], request.headers.get("x-zudo-composer-operation")) ?? "read" : path[0] === "publish" && path[1] === "apply" ? "publish" : method === "GET" || method === "HEAD" || path[0] === "publish" && path[1] === "plan" || path[0] === "pages" && path.length === 1 ? "read" : "write";
 		const actor = await options.authorize(request, action);
 		if (actor instanceof Response) return actor;
 		if (!actor || typeof actor.actorId !== "string" || !actor.actorId) return refuse(403, "forbidden", "This account cannot use the authoring workspace.");
+		if (custom) {
+			if (!adminPages.length) return refuse(404, "not-found", "This workspace has no admin pages.");
+			if (method !== "POST") return refuse(405, "invalid", "Send a page request with POST.");
+			const result = await adminPageResponse(adminPages, options.adminPages?.service, request, await jsonBody(request), actor.actorId);
+			return json(result.status, result.body);
+		}
 		await initialized();
 		const [area, name, verb, ...rest] = path;
 		if (assetRoute) return assets ? handleHostedAssetRequest(assets, request) : refuse(404, "not-found", "This workspace has no upload storage.");
@@ -10721,4 +13082,4 @@ function createHostedAuthoringServer(options) {
 		}
 	};
 }
-export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HOSTED_ASSET_HEADERS, HOSTED_AUTHORING_DOMAINS, HOSTED_PROVIDER_DOMAINS, HOSTED_PROVIDER_WRITES, HostedAssetStore, HostedAuthoringError, WORKSPACE_CONTENT_PROVIDER_ID, applyWorkspaceStructure, authoringRecordTransactions, contentRecordsFromHostedProvider, contentRecordsFromSeed, createD1HostedAuthoringStore, createHostedAuthoringServer, createHostedSitePages, handleHostedAssetRequest, hostedAssetAction, hostedAssetObjectKey, hostedPageRequest, hostedProviderAction, hostedProviderFromContentRecords, recordDigest };
+export { AUTHORING_LEDGER_SCHEMA, AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_DEFINITIONS, HOSTED_ASSET_HEADERS, HOSTED_AUTHORING_DOMAINS, HOSTED_PROVIDER_DOMAINS, HOSTED_PROVIDER_WRITES, HostedAssetStore, HostedAuthoringError, WORKSPACE_CONTENT_PROVIDER_ID, applyWorkspaceStructure, authoringRecordTransactions, contentRecordsFromHostedProvider, contentRecordsFromSeed, createD1AuthoringLedger, createD1HostedAuthoringStore, createHostedAuthoringMcpHandler, createHostedAuthoringMcpSession, createHostedAuthoringReviewHandler, createHostedAuthoringServer, createHostedSitePages, existingAuthoringWorkspace, handleHostedAssetRequest, hostedAssetAction, hostedAssetObjectKey, hostedPageRequest, hostedProviderAction, hostedProviderFromContentRecords, recordDigest };

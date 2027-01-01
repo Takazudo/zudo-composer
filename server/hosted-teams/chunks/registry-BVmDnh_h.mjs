@@ -6,11 +6,22 @@ var TEAM_ROLES = Object.freeze([
 	"revoked"
 ]);
 /** OAuth app scopes; `propose` is the remote MCP propose profile. */
-var APP_SCOPES = Object.freeze([
+var LEGACY_SCOPES = Object.freeze([
 	"read",
 	"propose",
 	"publish"
 ]);
+var MCP_SCOPES = Object.freeze([
+	"mcp:read",
+	"mcp:propose",
+	"mcp:edit",
+	"mcp:bulk",
+	"mcp:lifecycle",
+	"mcp:assets",
+	"mcp:publish",
+	"mcp:audit"
+]);
+var APP_SCOPES = Object.freeze([...LEGACY_SCOPES, ...MCP_SCOPES]);
 var MEMBER = [
 	"sign-in",
 	"read-content",
@@ -32,7 +43,7 @@ var ROLE_CAPABILITIES = Object.freeze({
 	}),
 	member: Object.freeze({
 		capabilities: Object.freeze([...MEMBER]),
-		scopes: APP_SCOPES
+		scopes: Object.freeze(APP_SCOPES.filter((scope) => scope !== "mcp:publish" && scope !== "mcp:audit"))
 	}),
 	revoked: Object.freeze({
 		capabilities: Object.freeze([]),
@@ -265,15 +276,18 @@ function validClientRegistry(input) {
 	const ids = /* @__PURE__ */ new Set();
 	for (const client of input) {
 		if (!client || typeof client !== "object") return false;
-		const { id, project, redirect, scopes } = client;
+		const { id, project, redirect, scopes, resource } = client;
 		if (typeof id !== "string" || !/^[\w.-]{1,100}$/.test(id) || ids.has(id)) return false;
 		if (!validProjectId(project) || typeof redirect !== "string" || !validRedirect(redirect)) return false;
 		if (!Array.isArray(scopes) || !scopes.length || new Set(scopes).size !== scopes.length || !scopes.every((scope) => APP_SCOPES.includes(scope))) return false;
+		if (resource !== void 0 && (typeof resource !== "string" || resource.length > 200 || resource === "/mcp" || !/^\/[\w~-][\w.~-]*(?:\/[\w~-][\w.~-]*)*$/.test(resource))) return false;
+		if (!scopes.every((scope) => scope.startsWith("mcp:") === (resource !== void 0))) return false;
 		if (Object.keys(client).some((key) => ![
 			"id",
 			"project",
 			"redirect",
-			"scopes"
+			"scopes",
+			"resource"
 		].includes(key))) return false;
 		ids.add(id);
 	}
@@ -298,6 +312,6 @@ function clientFor(clients, id, redirect) {
 	const registered = new URL(client.redirect), requested = new URL(redirect);
 	if (registered.protocol !== "http:" || requested.protocol !== "http:" || requested.hostname !== "127.0.0.1" || !/^\d{1,5}$/.test(requested.port)) return void 0;
 	if (requested.username || requested.password || requested.search || requested.hash) return void 0;
-	return requested.pathname === registered.pathname && requested.href === `http://127.0.0.1:${requested.port}${registered.pathname}` ? client : void 0;
+	return (!client.resource || redirect === requested.href) && requested.pathname === registered.pathname && requested.href === `http://127.0.0.1:${requested.port}${registered.pathname}` ? client : void 0;
 }
-export { isTeamRole as C, grantableScopes as S, roleSatisfies as T, revokeMember as _, cancelInvitation as a, ROLE_CAPABILITIES as b, invite as c, listProjects as d, projectRole as f, resendInvitation as g, refusalStatus as h, canCreateProject as i, listInvitations as l, readInstallation as m, parseClientRegistry as n, changeRole as o, readAudit as p, validClientRegistry as r, createProject as s, clientFor as t, listMembers as u, updateProfile as v, roleCan as w, TEAM_ROLES as x, APP_SCOPES as y };
+export { grantableScopes as C, roleSatisfies as E, TEAM_ROLES as S, roleCan as T, revokeMember as _, cancelInvitation as a, LEGACY_SCOPES as b, invite as c, listProjects as d, projectRole as f, resendInvitation as g, refusalStatus as h, canCreateProject as i, listInvitations as l, readInstallation as m, parseClientRegistry as n, changeRole as o, readAudit as p, validClientRegistry as r, createProject as s, clientFor as t, listMembers as u, updateProfile as v, isTeamRole as w, ROLE_CAPABILITIES as x, APP_SCOPES as y };

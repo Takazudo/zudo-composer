@@ -236,3 +236,106 @@ on local workerd through Miniflare. It uses the workspace D1, an R2 bucket and a
 second D1 database holding a hosted store, and saves a draft through the
 Content provider route. `scripts/verify-hosted-consumer.mjs`
 runs it in both the install lane and the frozen reinstall lane.
+
+## Opt-in MCP authoring
+
+This profile is under development. It uses the editor's saved Content domain.
+The seven-tool hosted Content endpoint at `/mcp` and the local stdio server keep
+their existing permissions and storage. A host enables a separate resource,
+usually `/mcp/authoring`. Do not route it through the editor's initialization
+handler. A read against an empty or incompatible workspace returns
+`configuration_required`. The existing operator initializes the editor workspace.
+
+### Choose an authority
+
+Pin the project, environment, issuer, audience and workspace in host configuration.
+Register a separate public client as described in [Hosted teams](hosted-teams.md#authoring-apps).
+Use the portable server entry for the following adapters.
+
+- Give `existingAuthoringWorkspace` the editor's own `createD1HostedAuthoringStore`
+  and workspace ID. Give `published` the activated projection in workspace provider
+  naming, a stable release ID and only the integration evidence the host has.
+  A provider or release change must change the capture identity.
+- Run `AUTHORING_LEDGER_SCHEMA` once as an explicit operator action in a **separate,
+  private D1 database**. Give that binding to `createD1AuthoringLedger`. Opening a
+  ledger runs no DDL. The authoring database still has exactly its original three
+  tables. A private receipt under the reserved `_mcp` record domain commits with
+  the saved changes. There is no public record route for this domain.
+- Implement the policy using the editor's current model, entry, field, route,
+  folder and exact asset-version allowlists. Change its revision whenever a rule
+  changes. Supply the same field validator and creation limits as the editor.
+  Parent ownership, collection placement and capacity must be verified against
+  the full candidate. Supply complete usage evidence for consequential actions.
+  Hidden dependencies and unknown coverage block reviewable changes.
+- Serve `createHostedAuthoringMcpHandler` only at the exact resource. Its
+  `resolve` callback should call `resolveBearer` from
+  `zudo-composer/hosted-teams/oauth` on each invocation with the fixed project,
+  resource path and `scope: "mcp:read"`. Forward a refusal response. For a
+  successful app principal pass only its user ID, client ID, grant ID, role,
+  effective scopes and verified target. Exclude emails, token values and cookies.
+  The session checks every required scope again. A scope array in
+  `resolveBearer` alone would accept any one matching scope.
+- Mount `createHostedAuthoringReviewHandler` before the Teams console fallback.
+  Pass the production console and the same authority, workspace, ledger, policy
+  and publication settings. Resolve the originating principal and live grant
+  independently in `current`. Check every affected record and destination against
+  the signed-in reviewer in `permits`. Reviewed plans require `reviewerAllowed` on the MCP side to
+  recheck membership and any owner-only policy at claim and commit. The review
+  origin must equal the issuer. An app token cannot submit a decision.
+
+### Follow an operation
+
+1. Ask `composer_guide` for available tools and a source token. Read an explicitly
+   selected `saved` or `published` perspective. Keep the token and the entry generation.
+   A stale source requires a new read. History supports list, read and diff.
+   A preview returns expiring diagnostic codes. The host keeps rendered HTML private.
+2. Send an explicit selection to `composer_content_plan`. A selection contains
+   operations, the final fingerprint of a staged batch or a private proposal ID
+   and digest. A proposal is available only to its original actor and grant. It
+   always needs review. A single permitted create or field edit can be ready
+   immediately. Saving a draft never publishes it. Restore a revision through a
+   new plan to undo a change. Hard deletion is unavailable.
+3. Each HTTP message is limited to 256 KiB. For a larger selection, use
+   `composer_bulk_stage` in order from index zero with one UUID and the same
+   source and part count. Each part accepts up to 25 operations. The whole group
+   accepts up to 250 distinct entry targets and 1,500,000 bytes of input. A host
+   may lower either limit. A private plan must fit a 1,890,000-byte plan budget,
+   with each diff row below 90,000 bytes. Oversized groups require a new selection.
+   Parts are private pending input. One accepted group uses one guarded commit.
+4. For a pending plan, open the link from `composer_review_request` in a signed-in
+   browser. The route is `/projects/:project/mcp/reviews/:operation`. GET displays
+   the immutable changes in pages of 25. A same-origin, CSRF-protected POST
+   records a decision. The review expires after fifteen minutes. Changing the
+   actor, grant, authority, policy, source, candidate or destination invalidates it.
+5. Apply the exact operation ID and digest with a stable idempotency key. The
+   private ledger reserves the key as it consumes approval. Use
+   `composer_operation_get` for status and paged diffs. After an interrupted
+   response use the same ID, digest and key. Never create a replacement request
+   for an uncertain operation.
+
+### Publication and optional capabilities
+
+An administrator separately reviews `composer_publish_plan` for the **whole**
+configured CMS destination, including unrelated drafts, new entries, removals
+and any superseded store drafts. Supply the editor's publisher source, validator,
+supersession policy and an idempotent audit callback keyed by publisher digest.
+The CMS receipt is the authority for `composer_publish_apply`. The CMS write
+and the workspace lifecycle update are separate transactions. Recovery checks
+the receipt, original actor, integration fence and promoted entry preconditions.
+A concurrent save stays intact. An ambiguous outcome is `unknown`. Confirmed CMS
+publication with unfinished bookkeeping is `reconciliation-needed`. Check the
+original receipt and reconcile before initiating another publication.
+
+`composer_workspace_status` distinguishes CMS-only publication from pending,
+verified-build, deployed, failed and unknown integration evidence. A CMS receipt
+alone establishes no build or deployment. An optional administrator audit feed
+accepts only project-scoped operation summaries. Pass the D1 ledger as the optional `audit` adapter to list its claimed operations. Keep the private candidate
+store out of audit responses and logs. Expire abandoned pending records and
+uploads, and retain claimed keys and receipts through the host's recovery window.
+
+Asset staging requires a private, create-only, expiring vault and a decoder that
+validates the entire image within the supplied pixel budget. The inline limit is
+147,456 decoded bytes or the smaller host maximum. A stage ID is private pending
+input. The host must admit a managed version before a content plan may link it.
+Asset promotion, replacement and trash are unavailable. No tool fetches an
+arbitrary URL, runs an extension, changes templates, or administers a team.

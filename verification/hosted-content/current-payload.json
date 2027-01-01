@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "f89c7574b44e553862f721af587e81df525956cf",
-  "payloadSha256": "ee299273afd01a289c129edb58d511fa5bb9c8d613c7199982f94bdf1e0ce3c3",
+  "packageOutputSha": "4515edb6229ddfb781b9a588b414f5fa7eff419a",
+  "payloadSha256": "ce6abe0a713908b163f90b82ed7ba07a91c4479d128d7c2dda4d6e2f67f6b1de",
   "rawPackageJsonSha256": "b8b6095873d9536eae486491495a9984b6d1236347cafad5ce9ddaa8aa1bc3bf",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -48,9 +48,9 @@
     },
     {
       "path": "docs/hosted-authoring.md",
-      "bytes": 14361,
+      "bytes": 21395,
       "mode": 420,
-      "sha256": "5cc4ee08949d5cf774d9c127055dccf895333310b986d402a94278f6bbf0c418"
+      "sha256": "74f313f3ce821f43e6965de9fcf827ea19203422d28f8c53f3238b6714a8af01"
     },
     {
       "path": "docs/hosted-content.md",
@@ -60,9 +60,9 @@
     },
     {
       "path": "docs/hosted-teams.md",
-      "bytes": 39062,
+      "bytes": 40939,
       "mode": 420,
-      "sha256": "cbe3a729f22d46436cbe7a5c3a070272edd016e269a8d66eab4393c60d282067"
+      "sha256": "bc6ce9c6d409ba9e0c9ba02e4040abcb6050f9c29cedc69df3fd746b641957fa"
     },
     {
       "path": "docs/mapping-entry-identity.md",
@@ -249,6 +249,18 @@
       "bytes": 466,
       "mode": 420,
       "sha256": "e6952a5f97801542d205e3ae33d7e81e58d53b280e6404d99bec3223780bf192"
+    },
+    {
+      "path": "plugins/admin-pages.d.mts",
+      "bytes": 346,
+      "mode": 420,
+      "sha256": "46c750e4f779159f2f1b936bf7339c17fc73f92c726b6b849109b36c06c0fa25"
+    },
+    {
+      "path": "plugins/admin-pages.mjs",
+      "bytes": 3937,
+      "mode": 420,
+      "sha256": "52d5532d79e157a200914f52415e058e414ab784b349060d8e68011ebf7a3301"
     },
     {
       "path": "plugins/component-pack-plugin.d.mts",
@@ -528,9 +540,9 @@
     },
     {
       "path": "server/artifacts-sync.d.mts",
-      "bytes": 19382,
+      "bytes": 20085,
       "mode": 420,
-      "sha256": "6effdada79202fe7ab3125b74b0c35fc7c961cf1b467f321a58046c40616b6d0"
+      "sha256": "a928ec52dd0f5bf0fd1d045ab5227238e446e614696bbcc1749827636a4b0527"
     },
     {
       "path": "server/artifacts-sync.mjs",
@@ -702,9 +714,9 @@
     },
     {
       "path": "server/authoring.d.mts",
-      "bytes": 73046,
+      "bytes": 73749,
       "mode": 420,
-      "sha256": "f6669b1a9bbcaf9ab837bd628ce2136cbe5732d140ee72268ecb33bac0472238"
+      "sha256": "4dfa4a8c96fc3f0bdcb23c77263ab26d2aaa1e3e218e392bd92481732120c321"
     },
     {
       "path": "server/authoring.mjs",
@@ -858,9 +870,9 @@
     },
     {
       "path": "server/config-public.d.mts",
-      "bytes": 12710,
+      "bytes": 14091,
       "mode": 420,
-      "sha256": "9a856e74626eccaea1d716c24ed2614d6a043f33ea2dc46f19483cf663ea09ef"
+      "sha256": "17d2ddc97547d2b1fa26a417ca32d042103e991b829222856f84429a7a98c182"
     },
     {
       "path": "server/config/assistant.ts",
@@ -870,9 +882,9 @@
     },
     {
       "path": "server/config/config.ts",
-      "bytes": 11970,
+      "bytes": 12268,
       "mode": 420,
-      "sha256": "9ce7b615db4948bf01833e824a3cc8a17da2673726155d2b0f464ab39ca4e08d"
+      "sha256": "8b610051a011ecb6699119956ccc727f4cd579a3fbcc5ab2caf90061825ff7dc"
     },
     {
       "path": "server/config/content-validation.ts",
@@ -882,9 +894,9 @@
     },
     {
       "path": "server/config/define.d.mts",
-      "bytes": 567,
+      "bytes": 643,
       "mode": 420,
-      "sha256": "f0c8dd145739a79405ab60f9e5e5843aad5b0080eab45e6441ccb3c3ee08ee12"
+      "sha256": "98cb4d98f766d2c0a2616c794299130f9e9fe89557dd88ccaf5e3c7e4266331f"
     },
     {
       "path": "server/config/define.mjs",
@@ -978,15 +990,15 @@
     },
     {
       "path": "server/dev-server.d.mts",
-      "bytes": 1739,
+      "bytes": 1898,
       "mode": 420,
-      "sha256": "85cf6036f67bcd89bcf656b0e24a71660d577cc5448691c420f9b9897222a945"
+      "sha256": "946457f06cb0b5ace5c1af4505c5a3de81140ce3a76c2921482d92d108e1de19"
     },
     {
       "path": "server/dev-server.mjs",
-      "bytes": 13809,
+      "bytes": 14194,
       "mode": 420,
-      "sha256": "56bd787c5e9c9f2b6ff2d27b7363b2b786cf6e1ac50dd999571bc387af53a6cb"
+      "sha256": "4a58512575637be6ea39903795d5766e5d3f7107d9aff58e9a3ad6ac83424d81"
     },
     {
       "path": "server/edit/authoring-lease.mjs",
@@ -1044,9 +1056,9 @@
     },
     {
       "path": "server/editing.d.mts",
-      "bytes": 121106,
+      "bytes": 121809,
       "mode": 420,
-      "sha256": "dc8d7edda1207188e1319c85beba60d9ce501246889f8e77bd70250dd5c563da"
+      "sha256": "41bae8926ed6490c9c275875a778ff60c35e532fe23ea3537e63a8c526feabed"
     },
     {
       "path": "server/editing.mjs",
@@ -1158,15 +1170,15 @@
     },
     {
       "path": "server/hosted-authoring/server.d.mts",
-      "bytes": 65617,
+      "bytes": 77649,
       "mode": 420,
-      "sha256": "6b4918dcafcbd3790635b38fb62608fdcf7dcb589197508a854466bea83f7876"
+      "sha256": "12dbf644773e034fdc89f0978c1e493a32cbd237df59822ce2a7bf1045a7126c"
     },
     {
       "path": "server/hosted-authoring/server.mjs",
-      "bytes": 433055,
+      "bytes": 521988,
       "mode": 420,
-      "sha256": "0e60c800b276cdc64c9c281d53a0989b8fc4517f3c3c9c28dcc948352acdc3c6"
+      "sha256": "3cb79b27f92eae0083180c62a5d6b481bde78564f76fa4fa57e2f5289c3c91e3"
     },
     {
       "path": "server/hosted-content/chunks/ai-CVNO5gAb.mjs",
@@ -1224,15 +1236,15 @@
     },
     {
       "path": "server/hosted-content/mcp.d.mts",
-      "bytes": 23277,
+      "bytes": 23643,
       "mode": 420,
-      "sha256": "a06f6d4544e3ab2b2a4ec8c4fe2872c237a9b7d46402c0601769c6e926e027e9"
+      "sha256": "9486a4e386bedc46281b692c9da1b3865d2a2c365dd7b27f09ade4be4de28138"
     },
     {
       "path": "server/hosted-content/mcp.mjs",
-      "bytes": 18552,
+      "bytes": 19663,
       "mode": 420,
-      "sha256": "27149e3ef9936deefb7edb7b9b091ac56e3a831ddc85019f1b2818bf6474999f"
+      "sha256": "ba1f23d1663e353cd880006b7ef65cfd497cf3a6f3f05770a7ed458e20a169b1"
     },
     {
       "path": "server/hosted-content/node.d.mts",
@@ -1272,9 +1284,9 @@
     },
     {
       "path": "server/hosted-editor/vite-config.ts",
-      "bytes": 8754,
+      "bytes": 9323,
       "mode": 420,
-      "sha256": "a661765619b0aba1671fb82dfbd026477253051665c112316b11e37642c3fdba"
+      "sha256": "4e4b085ff208db25756955cb57e79ddf3888e0e75cd63d100dd6f27ec7294e87"
     },
     {
       "path": "server/hosted-teams/chunks/codes-Boee-MQe.mjs",
@@ -1289,64 +1301,64 @@
       "sha256": "4279dad06df1c3f60e5f1bf2a7a579cb08d9401e0053d8650ba82bbc22b738e5"
     },
     {
-      "path": "server/hosted-teams/chunks/oauth-DqVrDO1A.mjs",
-      "bytes": 40294,
+      "path": "server/hosted-teams/chunks/oauth-DbvvFcQ4.mjs",
+      "bytes": 42404,
       "mode": 420,
-      "sha256": "34c4ed5c96c7a83a74744185b5346216a51004b5d64907334b75b0d32104154f"
+      "sha256": "d83e5297910b33f7a24a53a94e90ec5ac6e63f3ff962e53f7ba733c2d8da1ea5"
     },
     {
-      "path": "server/hosted-teams/chunks/readiness-SXUB02yo.mjs",
-      "bytes": 19824,
+      "path": "server/hosted-teams/chunks/readiness-KlTB1NX4.mjs",
+      "bytes": 21754,
       "mode": 420,
-      "sha256": "7012d215854d22c026547e07178e3fa2df27edb7caacb1dc03fecd3ed2425797"
+      "sha256": "1454e4fddd7985d791d70ade8b6f8f5bb1f3a1adefdbbbef62a0325bace17863"
     },
     {
-      "path": "server/hosted-teams/chunks/registry-DaBvviP1.mjs",
-      "bytes": 16194,
+      "path": "server/hosted-teams/chunks/registry-BVmDnh_h.mjs",
+      "bytes": 16881,
       "mode": 420,
-      "sha256": "dd601184bcdc7a4d4f816ef3af909c5c154272677d9c35be366d01452bfc7f06"
+      "sha256": "1b0c5e6839f3a6f9d92ba76159a91b017e50ea63f125579c0973268dc7bc336e"
     },
     {
       "path": "server/hosted-teams/console.css",
-      "bytes": 21450,
+      "bytes": 22423,
       "mode": 420,
-      "sha256": "b005296bbc84634d18f6280155e3fffa3ba6def871ecb67403d9d309d2bcfe03"
+      "sha256": "f1a1fa753cc52426b4a48cbbf342c5bc6c4cd86d3a4518aefc74f017917cb22e"
     },
     {
       "path": "server/hosted-teams/console.d.mts",
-      "bytes": 26315,
+      "bytes": 27601,
       "mode": 420,
-      "sha256": "ae3e7319ac9ce5f3f281fade3981558606ace186f9a741c550e77044557b2d57"
+      "sha256": "72c26f094d9eaf4d05720e2254485f78b287d77613cf79995c523646a705ff67"
     },
     {
       "path": "server/hosted-teams/console.mjs",
-      "bytes": 100050,
+      "bytes": 109566,
       "mode": 420,
-      "sha256": "2d274445495477de4b5337221514d21428840ba2c8412ce728941ca98a7cabb5"
+      "sha256": "e65d378e7ecf0a840b9c752e2412632ed4981e0a3e19585ef5f43ea6cdc2dd31"
     },
     {
       "path": "server/hosted-teams/index.d.mts",
-      "bytes": 23289,
+      "bytes": 23352,
       "mode": 420,
-      "sha256": "208c7e50cb5671d7b13ef98e6b0eca363a0a4d4c1414dac4cedf0f2af0e8c560"
+      "sha256": "cfe54b1ab2fb47ffe5b0f3a42cde4eb1df47cc98b5bc200e3aa750e59a986197"
     },
     {
       "path": "server/hosted-teams/index.mjs",
-      "bytes": 5139,
+      "bytes": 3415,
       "mode": 420,
-      "sha256": "5d6f42bd56465744c0de8d58dcbe80a23e167f547b5bf803cab691bc9103b961"
+      "sha256": "64f168ba62fc992222f9f2ac7520a10f7e3d8484c5103d17faf257e996f3f826"
     },
     {
       "path": "server/hosted-teams/oauth.d.mts",
-      "bytes": 12958,
+      "bytes": 13153,
       "mode": 420,
-      "sha256": "3c1dfacf3145b94f7dc895ed79e5b896735ed438a80376e005b88dc9924b3a78"
+      "sha256": "d68225b0cae1b516b68ae6056bd524c1c007238d10b3ce3ac0480154aeab9540"
     },
     {
       "path": "server/hosted-teams/oauth.mjs",
       "bytes": 4017,
       "mode": 420,
-      "sha256": "a99e6541b89f4ed6812a2e5e4c5834c522fab8c231317ae978e5976723001e21"
+      "sha256": "f9a99a0f54a49f34e22179a37b6d86beee63e106333fd48a7e91fceb40f0dcd3"
     },
     {
       "path": "server/hosted-teams/testing.d.mts",
@@ -1704,15 +1716,33 @@
     },
     {
       "path": "server/vite.d.mts",
-      "bytes": 33577,
+      "bytes": 34280,
       "mode": 420,
-      "sha256": "0442532bac3052be0991a085f6b4a291b3b60ec6c4432e497bffccfab4617d60"
+      "sha256": "bdc8f59acb95e83ed41088b7bbfc67cadf39dda23e0403e591be605a1fc1dab0"
     },
     {
       "path": "src/App.tsx",
-      "bytes": 12999,
+      "bytes": 14886,
       "mode": 420,
-      "sha256": "6b9b4f48d7639faaa1c0b112e876e1fb61d018aad34a007ee989203dd18d8392"
+      "sha256": "c36f5c00e80e1e145eb02d0a17a871c655372aff76a827de541b50f603132082"
+    },
+    {
+      "path": "src/app/admin-pages/contract.ts",
+      "bytes": 1189,
+      "mode": 420,
+      "sha256": "7128a2c707aadbe83c816b3557d135f315f50ab4cb77c69fd1a28a8b2df787bf"
+    },
+    {
+      "path": "src/app/admin-pages/installed.ts",
+      "bytes": 195,
+      "mode": 420,
+      "sha256": "9af1ffd80a6baf04ed27a8d572e16285b32740aab84732d1d2249e913f17a013"
+    },
+    {
+      "path": "src/app/admin-pages/page.tsx",
+      "bytes": 4719,
+      "mode": 420,
+      "sha256": "3cf45f8bfb54ee4cf4ff8d6f2b0d5228b44469e42dd8284d6d5977f3bfe55ab9"
     },
     {
       "path": "src/app/command-registry.ts",
@@ -1728,15 +1758,21 @@
     },
     {
       "path": "src/app/destinations.ts",
-      "bytes": 1397,
+      "bytes": 2071,
       "mode": 420,
-      "sha256": "ea138880cd0ba40d5f1103af7516b1e06be15e8b9dc43cb4a91308ec45a6a63c"
+      "sha256": "aff682516630578fb88bea1f49a6300f5d40107d9abe9c82811b7792f5ac2693"
     },
     {
       "path": "src/app/document-title.ts",
       "bytes": 691,
       "mode": 420,
       "sha256": "dc20c0dbb13ca4aa277a01f812f7b4c3d9d63dc549b783ac441c56978f9f173e"
+    },
+    {
+      "path": "src/app/editor-locale.ts",
+      "bytes": 8069,
+      "mode": 420,
+      "sha256": "559908dbefba3bb47ea0e5b19b6aa005301844c7dba4f528195ad3beb9708d26"
     },
     {
       "path": "src/app/empty-site-project.ts",
@@ -1758,15 +1794,15 @@
     },
     {
       "path": "src/app/frame/frame-state.ts",
-      "bytes": 3453,
+      "bytes": 3613,
       "mode": 420,
-      "sha256": "11014c57b64a07ccd2e764d2853c491262cf7598dc24920822427a38cbaba3e0"
+      "sha256": "1990fa420ca2332abe1186c7b5f1b0c6efad1d35a710eb97efa7fde7e5983430"
     },
     {
       "path": "src/app/frame/frame.css",
-      "bytes": 19285,
+      "bytes": 20086,
       "mode": 420,
-      "sha256": "2a553da12f6e02301da9253a23ca65e0e987db143ee71f4d9dd84ca42ddad088"
+      "sha256": "f00825eba42fdce5b74535d2ff3605ac25711dc00ed9027efd63d7eba1f62742"
     },
     {
       "path": "src/app/frame/split.tsx",
@@ -1782,9 +1818,9 @@
     },
     {
       "path": "src/app/frame/top-bar.tsx",
-      "bytes": 2827,
+      "bytes": 4909,
       "mode": 420,
-      "sha256": "b143a9b4deadd6eeec8eeef09408ceaf59764e290b9b49dedae06189c25e3f77"
+      "sha256": "dae2cded5a98a45b8726171b82759c05d1c22abe135e766fdd91cb0d34976e0d"
     },
     {
       "path": "src/app/frame/workspace-frame.tsx",
@@ -1824,9 +1860,9 @@
     },
     {
       "path": "src/app/open-editor.ts",
-      "bytes": 1549,
+      "bytes": 2070,
       "mode": 420,
-      "sha256": "9ba63277d078723c0c6aee879e153f81e5a1d5c5846dd0b4fa00eb21dd9b97a3"
+      "sha256": "d24ec2ad322428a25d1224a78d9981aa401d259fd9700235b38c1bbaf2aa0481"
     },
     {
       "path": "src/app/opening.css",
@@ -1836,9 +1872,9 @@
     },
     {
       "path": "src/app/opening.tsx",
-      "bytes": 1177,
+      "bytes": 1378,
       "mode": 420,
-      "sha256": "c240aa71b699e1e9b6692e3b91af4753f93a2704133b28983fb478638e7ab8f3"
+      "sha256": "8df57159260b311f5b60efce01ad84abbc939d701186dba1a2d2639228308e01"
     },
     {
       "path": "src/app/persistence-channels.ts",
@@ -1854,15 +1890,15 @@
     },
     {
       "path": "src/app/route-intents.ts",
-      "bytes": 14098,
+      "bytes": 14105,
       "mode": 420,
-      "sha256": "eb097541450aad3f8c8343f76eee82ab6f7275b18aaf0df8cbf2395ee14831b7"
+      "sha256": "8ab9f46d3bc8df7bd87f609aea69efb8270f63e189bcca5ea14c44d665b4a352"
     },
     {
       "path": "src/app/search/search-dialog.tsx",
-      "bytes": 9621,
+      "bytes": 9709,
       "mode": 420,
-      "sha256": "eedb2aea04ed4a6e7857301dd0fecc8c45f16b923d7359138216b0fd9dec6533"
+      "sha256": "c95c68b0b550282311ea0e74e9f0492f5d7eee7510e3001272874316ce8fc7c0"
     },
     {
       "path": "src/app/search/search.css",
@@ -1878,9 +1914,9 @@
     },
     {
       "path": "src/app/shell.tsx",
-      "bytes": 5226,
+      "bytes": 5429,
       "mode": 420,
-      "sha256": "15ceb369b0006bd4ddf538cd2342c86bd9cb213f9d7049aa90d5ab606d40ac92"
+      "sha256": "983b7a31e7dd2e3c2c0ac12ebe0ddb3ee6accdea416fdba473d78adf787c634e"
     },
     {
       "path": "src/app/site-project-manifest.ts",
@@ -2454,9 +2490,9 @@
     },
     {
       "path": "src/app/studio/site-data.ts",
-      "bytes": 17293,
+      "bytes": 17637,
       "mode": 420,
-      "sha256": "56ee7ee2bd8673b943bd9e64a974e22ad564bf6cdf6be26fd6cfb22fc0bb6fef"
+      "sha256": "f57cfe469d5ec208327eeb631a61b1685f7f7f23f75f762ae6d375ad167da930"
     },
     {
       "path": "src/app/studio/site-index.ts",
@@ -2502,9 +2538,9 @@
     },
     {
       "path": "src/app/studio/studio.tsx",
-      "bytes": 17586,
+      "bytes": 17702,
       "mode": 420,
-      "sha256": "8131369139c473750885f0c1eb51f7377c382cf7cf0eef58e6321a5c63b116c9"
+      "sha256": "cc762fa975e4a9fba904b5da166fe9dd2212e825497f157002140fa55e52196b"
     },
     {
       "path": "src/app/studio/title-input.css",
@@ -2790,9 +2826,9 @@
     },
     {
       "path": "src/components/overlay/dialog.tsx",
-      "bytes": 6834,
+      "bytes": 7009,
       "mode": 420,
-      "sha256": "99fd72353ffda91bedca664713e965fda1ac468ce64bccb0df068726d8386cf4"
+      "sha256": "b70432ee85fc465d418b0f1eab3bd90ed93e5f7a80159b2255a80a06fdc04ce2"
     },
     {
       "path": "src/components/overlay/index.ts",
@@ -3690,9 +3726,9 @@
     },
     {
       "path": "src/hosted-authoring/app/main.tsx",
-      "bytes": 2626,
+      "bytes": 2803,
       "mode": 420,
-      "sha256": "c36dad73358f376422b2bf083ad6eb2bb4ce7e20b9bd421dc386bc5d7f062fcf"
+      "sha256": "096e30b45817d34dc11f33e4c2a6de6cbb484cf3577c6baad5f5b6f8171cd867"
     },
     {
       "path": "src/hosted-authoring/app/providers.ts",
@@ -3755,6 +3791,66 @@
       "sha256": "4da5dccf4be19528b164930c2c97ba5c7a14afc9950402659363c404932907b6"
     },
     {
+      "path": "src/hosted-authoring/mcp-access.ts",
+      "bytes": 6034,
+      "mode": 420,
+      "sha256": "3808484375090f1f204fcc02ab03fb6f6caabb23bdbf22dba5d4fe36fd2417da"
+    },
+    {
+      "path": "src/hosted-authoring/mcp-assets.ts",
+      "bytes": 4252,
+      "mode": 420,
+      "sha256": "f45aa9d6728a4611a30ba60e35afe2923cb1149c7e27df3968d38dd033dd870e"
+    },
+    {
+      "path": "src/hosted-authoring/mcp-changes.ts",
+      "bytes": 15865,
+      "mode": 420,
+      "sha256": "abd0282b1fc84b12a1f0211d7c4bec1c6849c74714bf40d86d082518b06a5fc6"
+    },
+    {
+      "path": "src/hosted-authoring/mcp-content.ts",
+      "bytes": 12328,
+      "mode": 420,
+      "sha256": "6f75464baf44af363e061ba18fca36d6fc36778e93f11606dae148e242d06706"
+    },
+    {
+      "path": "src/hosted-authoring/mcp-ledger.ts",
+      "bytes": 3931,
+      "mode": 420,
+      "sha256": "dee78a734c2bd627ddce89d80a48867d615edb91ea7125b57eef6da54b9ac586"
+    },
+    {
+      "path": "src/hosted-authoring/mcp-publish.ts",
+      "bytes": 12986,
+      "mode": 420,
+      "sha256": "c4b0aaf88e2715b63b7160cd5ae003c927eb1276408fed575da810a5921cea1c"
+    },
+    {
+      "path": "src/hosted-authoring/mcp-review.ts",
+      "bytes": 6557,
+      "mode": 420,
+      "sha256": "f8439408f3eb617d812213d56c66b47770c9da96dc5c2205cf874c227dd9a6ff"
+    },
+    {
+      "path": "src/hosted-authoring/mcp-tool.ts",
+      "bytes": 2252,
+      "mode": 420,
+      "sha256": "9d516e155fe63734fb29ca7ea58f26cbab2d6c0cf9ee089e1bc196f0665fb285"
+    },
+    {
+      "path": "src/hosted-authoring/mcp-workspace.ts",
+      "bytes": 4783,
+      "mode": 420,
+      "sha256": "04650cf4ee1693a1d5421855b5d8425c77e819da897d56f6043e240f4cd46fee"
+    },
+    {
+      "path": "src/hosted-authoring/mcp.ts",
+      "bytes": 12720,
+      "mode": 420,
+      "sha256": "19abef240b019835535ed85099764291eb5183c94d97f4fe24c9eee558460f2d"
+    },
+    {
       "path": "src/hosted-authoring/pages.ts",
       "bytes": 8276,
       "mode": 420,
@@ -3762,9 +3858,9 @@
     },
     {
       "path": "src/hosted-authoring/providers.ts",
-      "bytes": 20957,
+      "bytes": 20964,
       "mode": 420,
-      "sha256": "5380440edc65cd855b9195f57e91ff96f2eb6da84bedfdbb9d933c48a7ebd7c3"
+      "sha256": "3e23367800a22b63313379cbba6c062f1b09a3242dd209e6ba879a159aeb0991"
     },
     {
       "path": "src/hosted-authoring/publish.ts",
@@ -3780,15 +3876,15 @@
     },
     {
       "path": "src/hosted-authoring/server.ts",
-      "bytes": 14587,
+      "bytes": 15873,
       "mode": 420,
-      "sha256": "ee20b1e1affb7c5409887f92da7adc64a64d603deaf92df26370170cc4b70a9e"
+      "sha256": "f92baff2ba2f8738e6d5c46c5128442ab7d62ece25e50ef3cfcb8d2fb16c00fb"
     },
     {
       "path": "src/hosted-authoring/store.ts",
-      "bytes": 11896,
+      "bytes": 13297,
       "mode": 420,
-      "sha256": "8d86c1a43c1c279354f4619bfb196d0ae91b61c506ad33063de37356d81e29f0"
+      "sha256": "0c05f8e38c5d930ba5c063989d56c5b9ebe542f78582d16dec9f673b07190887"
     },
     {
       "path": "src/hosted-authoring/structure.ts",
@@ -3822,9 +3918,9 @@
     },
     {
       "path": "src/hosted-content/mcp.ts",
-      "bytes": 25286,
+      "bytes": 26770,
       "mode": 420,
-      "sha256": "efc7b003107952b752f40b5a14881ebbc53862066f96572dd9b85e4a75c10216"
+      "sha256": "2ed1350788caa46bec7b00a1099550db5e13f490cd728d1c1141a5ce2170ed13"
     },
     {
       "path": "src/hosted-content/projection.ts",
@@ -3888,15 +3984,15 @@
     },
     {
       "path": "src/hosted-teams/console/console.css",
-      "bytes": 21450,
+      "bytes": 22423,
       "mode": 420,
-      "sha256": "b005296bbc84634d18f6280155e3fffa3ba6def871ecb67403d9d309d2bcfe03"
+      "sha256": "f1a1fa753cc52426b4a48cbbf342c5bc6c4cd86d3a4518aefc74f017917cb22e"
     },
     {
       "path": "src/hosted-teams/console/console.ts",
-      "bytes": 40079,
+      "bytes": 48635,
       "mode": 420,
-      "sha256": "25eaedd3850e2f15154ed30f1ae2c2293fa3a59de015a8d3a0ee1aa47d944ee8"
+      "sha256": "043fa7a480e66dffd2e65906f7d16dc54a6f61d4c97e99d1ee34c821107a6acb"
     },
     {
       "path": "src/hosted-teams/console/html.ts",
@@ -3918,15 +4014,15 @@
     },
     {
       "path": "src/hosted-teams/console/labels.ts",
-      "bytes": 25855,
+      "bytes": 27966,
       "mode": 420,
-      "sha256": "a9d1767865fd48a4ec95bfd4997bccc9b9449a6306c251c2a86decc04cd6f90c"
+      "sha256": "f5e179b89120196ff900a4022c92d1746598196cb785e0582f2e6399c79bb3ad"
     },
     {
       "path": "src/hosted-teams/console/views.ts",
-      "bytes": 40428,
+      "bytes": 40698,
       "mode": 420,
-      "sha256": "25ce6601c80818504bba6b432f6bf03e63d30cbe13b50f4332a4a98856b33dee"
+      "sha256": "fa2b83cef103b079a3503a4809920cbee772eab50fc175ba2864a10644dbd79f"
     },
     {
       "path": "src/hosted-teams/credentials.ts",
@@ -3984,15 +4080,15 @@
     },
     {
       "path": "src/hosted-teams/oauth-views.ts",
-      "bytes": 4990,
+      "bytes": 5797,
       "mode": 420,
-      "sha256": "623100efa050bbeb407c98b697a23c77156309c1b96c60811fa10384b235640d"
+      "sha256": "4abd0383f17c70a2588d1931e1edcc6cc076486e5b72a4fd3f309d61a1ab6875"
     },
     {
       "path": "src/hosted-teams/oauth.ts",
-      "bytes": 46100,
+      "bytes": 47575,
       "mode": 420,
-      "sha256": "be5ec358e060425fc90e0369129ab9d4264e89d9de1118e93a0e7c2e4e656ec6"
+      "sha256": "435261edc283d08ef93a3bf951d616d42cf07d6f2b69e8d534ef9f1760beb43f"
     },
     {
       "path": "src/hosted-teams/projects.ts",
@@ -4014,15 +4110,15 @@
     },
     {
       "path": "src/hosted-teams/registry.ts",
-      "bytes": 3212,
+      "bytes": 3602,
       "mode": 420,
-      "sha256": "fb9d8d528215ae25acafe300b22ffdbead6cb1ebdbf20c735c51de4abf526671"
+      "sha256": "3255c181a9fade2269425cae12a4793ea72c99ba23ac98e17aede86365fa3c97"
     },
     {
       "path": "src/hosted-teams/roles.ts",
-      "bytes": 2297,
+      "bytes": 2628,
       "mode": 420,
-      "sha256": "74160eef76cc3bd67541f5dd8d26507a9f874250725952b830a59a159363e378"
+      "sha256": "c285bad1752d933372cd24f3f10fc7efe08116aca4be93f22d56f7c3de1ad4ce"
     },
     {
       "path": "src/hosted-teams/session.ts",
@@ -4221,6 +4317,18 @@
       "bytes": 1251,
       "mode": 420,
       "sha256": "be7b569fc33bc14c61675c39044699502a1ba3f709884c2fae8edb96f8636451"
+    },
+    {
+      "path": "src/shared/admin-page-access.ts",
+      "bytes": 2307,
+      "mode": 420,
+      "sha256": "2d1cd9c70f1904eeba776750256afc81f4be24aa87c915b41f00d27cb5f85cde"
+    },
+    {
+      "path": "src/shared/admin-pages.ts",
+      "bytes": 3026,
+      "mode": 420,
+      "sha256": "9a62237cc7a6bf0ffcc0c08219f792746e3805f3658151fd45d9d8668988e437"
     },
     {
       "path": "src/shared/authoring-fetch.ts",

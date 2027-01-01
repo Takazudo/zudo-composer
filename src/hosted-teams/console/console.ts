@@ -12,6 +12,7 @@ import {
 } from "../projects";
 import { admit, issuePasswordCode, passwordLogin, refreshSettings, replacePassword, resetBrowser, sendSettingsCode, validPassword } from "../credentials";
 import { hmacSign, hmacVerify } from "../crypto";
+import { withProjectMember } from "../guard";
 import { teamsReady } from "../readiness";
 import { ACTIVE_USER_SQL, FRESH_SESSION_SQL, clearedSessionCookie, freshSession, resolveIdentity, signOut } from "../session";
 import { THEME_COOKIE } from "../../theme/theme";
@@ -80,7 +81,19 @@ export interface ConsoleHostPage {
 }
 /** The Worker's execution context; only `waitUntil` is used. */
 export interface TeamsConsoleContext { waitUntil(promise: Promise<unknown>): void }
+export interface TeamsReviewPage {
+  projectId: string; href: string; kind: "content" | "publish"; state: string; digest: string;
+  client: string; environment: string; destination: string; counts: Record<string, number>;
+  offset: number; total: number; rows: unknown[]; csrf: string | null;
+}
 export interface TeamsConsole {
+  /** The controller gets a project actor and form proof, without session details or account data. */
+  withReview?(request: Request, env: HostedTeamsEnv, projectId: string, minimum: "member" | "admin", action: (session: {
+    actor: { userId: string; projectId: string; role: "member" | "admin" };
+    sign(binding: string): Promise<string>;
+    decision(binding: string): Promise<"approve" | "reject" | null>;
+  }) => Promise<Response>): Promise<Response>;
+  reviewPage?(request: Request, env: HostedTeamsEnv, view: TeamsReviewPage): Promise<Response>;
   /** Handle a console request; any other path answers the console's 404 page. */
   fetch(request: Request, env: HostedTeamsEnv, context?: TeamsConsoleContext): Promise<Response>;
   /** Handle a console request, or answer null for a path the console does not own so the host can route it. */
@@ -140,7 +153,7 @@ async function readForm(request: Request): Promise<URLSearchParams | null> {
   return text === null || text === TOO_LARGE ? null : new URLSearchParams(text);
 }
 
-export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsConsole {
+export function createTeamsConsole(options: TeamsConsoleOptions = {}): TeamsConsole & Required<Pick<TeamsConsole, "reviewPage" | "withReview">> {
   const passwords = options.passwords;
   const healthy = async (env: HostedTeamsEnv) => passwords === undefined || await teamsReady(env, { passwords });
   const network = (request: Request) => options.trustedNetwork ? options.trustedNetwork(request) : "installation";
@@ -536,7 +549,7 @@ ${errorSummary([{ message: labels.settingsSignIn }], labels)}
     connectionsPath: href("/settings/apps"),
     stylesheet: stylesheetHref,
     renderConsent: (view: OAuthConsentView, request: Request) => oauthDocument(contextFor(request), labels.consentTitle, context => views.consent({
-      action: view.action, clientId: view.client.id, project: view.project, person: view.person, resource: view.resource,
+      action: view.action, clientId: view.client.id, project: view.project, person: view.person, resource: view.resource, authoring: view.authoring,
       scopes: view.scopes, message: view.message ?? null,
     }, context)),
     renderError: (view: OAuthErrorView, request: Request) => oauthDocument(contextFor(request), view.title, context => views.oauthMessage({ title: view.title, message: view.message }, context)),
@@ -551,6 +564,88 @@ ${errorSummary([{ message: labels.settingsSignIn }], labels)}
 
   return {
     views, labels, basePath, stylesheetHref, handle, hostPage, oauthPages,
+    withReview(request, env, projectId, minimum, action) {
+      return withProjectMember(request, env, projectId, minimum, async ({ userId, sessionId, role }) => {
+        const proof = (binding: string) => JSON.stringify([sessionId, projectId, binding]);
+        return action({
+          actor: { userId, role, projectId },
+          sign: binding => hmacSign(env.AUTH_SECRET, "mcp-review", proof(binding)),
+          async decision(binding) {
+            if (request.method !== "POST" || request.headers.has("authorization")) return null;
+            const raw = await readCapped(request, 2048);
+            if (typeof raw !== "string") return null;
+            const form = new URLSearchParams(raw);
+            const decision = form.get("decision");
+            if (form.size !== 2 || (decision !== "approve" && decision !== "reject") ||
+              !await hmacVerify(env.AUTH_SECRET, "mcp-review", proof(binding), form.get("csrf") ?? "")) return null;
+            return decision;
+          },
+        });
+      });
+    },
+    reviewPage(request, env, view) {
+      const ja = contextFor(request).locale === "ja";
+      if (view.state === "denied") {
+        const title = ja ? "確認の権限がありません" : "Review access denied";
+        return hostPage(request, env, { title, status: 403, projectId: view.projectId, href: view.href, minRole: "member",
+          body: () => html`<section class="zc-teams-section"><h1 class="zc-teams-title" tabindex="-1" autofocus>${title}</h1>
+<p>${ja ? "この操作を確認するには、プロジェクトの管理者にお問い合わせください。" : "Contact the project administrator to request access."}</p></section>` });
+      }
+      const publish = view.kind === "publish";
+      const title = publish ? (ja ? "公開内容の確認" : "Review publication") : (ja ? "下書きの変更を確認" : "Review draft changes");
+      const states: Record<string, string> = { ready: "保存可能", empty: "変更なし", pending: "確認待ち", expired: "期限切れ", stale: "再確認が必要", rejected: "拒否済み", approved: "承認済み",
+        applying: "適用中", succeeded: "完了", failed: "失敗",
+        unknown: "結果が不明です。再試行する前に処理の受領記録を確認してください。",
+        "reconciliation-needed": "CMSにはすでに反映されています。ワークスペースと監査の受領記録を確認してください。" };
+      const counts: Record<string, string> = { added: "追加", changed: "変更", removed: "削除", skipped: "スキップ", blocked: "不可", unchanged: "変更なし" };
+      const en: Record<string, string> = { pending: "Awaiting review", stale: "Changes are out of date. Request a new plan.", expired: "Review expired. Request a new plan.",
+        applying: "Applying changes", unknown: "Outcome unknown. Check the receipt before retrying.",
+        "reconciliation-needed": "CMS updated. Check the workspace and audit receipt.", succeeded: publish ? "Published to the CMS" : "Saved as drafts",
+        rejected: "Changes rejected", approved: "Approved for one application", failed: "Apply failed", empty: "No changes" };
+      const operations: Record<string, string> = { "create-entry": "新規作成", "set-fields": "項目の編集", "clear-field": "項目のクリア",
+        reorder: "並べ替え", "link-reference": "参照の設定", "link-asset": "素材の設定", "restore-revision": "版の復元",
+        trash: "ごみ箱へ移動", "restore-from-trash": "ごみ箱から復元", "unpublish-entry": "公開停止", "republish-entry": "再公開", supersede: "上書き" };
+      function renderChange(value: unknown) {
+        const row = value as { modelId?: string; recordId?: string; entry?: { modelId: string; recordId: string };
+          before?: unknown; after?: unknown; change?: string; paths?: string[]; kind?: string };
+        const ref = row.entry ?? row;
+        if (!ref.recordId) return html`<details open><summary>${ja ? "公開の詳細" : "Publication details"}</summary><pre>${JSON.stringify(value, null, 2)}</pre></details>`;
+        function side(data: unknown, label: string) {
+          if (!data) return html`<div><strong>${label}</strong><p>—</p></div>`;
+          const fields = data as Record<string, unknown>;
+          const values = fields.values && typeof fields.values === "object" ? fields.values : fields;
+          return html`<div><strong>${label}</strong>
+${typeof fields.lifecycle === "string" && html`<p class="zc-teams-muted">${ja ? fields.lifecycle === "published" ? "公開中" : "下書き" : fields.lifecycle}</p>`}
+${Object.entries(values).map(([key, v]) => html`<p class="zc-teams-mono">${key}</p><pre>${typeof v === "string" && v.length ? v : JSON.stringify(v)}</pre>`)}</div>`;
+        }
+        return html`<article>
+<h2 class="zc-teams-section__title">${ref.modelId} / ${ref.recordId}</h2>
+<p class="zc-teams-muted">${ja ? counts[row.change ?? ""] ?? row.change : row.change} · ${ja ? operations[row.kind ?? ""] ?? "公開" : row.kind?.replaceAll("-", " ") ?? "Publish"}</p>
+<div class="zc-teams-review__sides">${side(row.before, ja ? "変更前" : "Before")}${side(row.after, ja ? "変更後" : "After")}</div>
+${row.paths?.length ? html`<p>${ja ? "影響するページ" : "Affected pages"} · ${row.paths.join(", ")}</p>` : null}
+</article>`;
+      }
+      return hostPage(request, env, { title, projectId: view.projectId, href: view.href, minRole: publish ? "admin" : "member",
+        body: () => html`<section class="zc-teams-section zc-teams-review">
+<h1 class="zc-teams-title" tabindex="-1" autofocus>${title}</h1>
+<p role="status" class="zc-teams-strong">${ja ? states[view.state] ?? view.state : en[view.state] ?? view.state}</p>
+<p>${view.client} · ${view.environment} → ${view.destination}</p>
+${view.state === "pending" && html`<p>${publish ? (ja ? "他の下書きも含め、保留中のすべての変更をCMSに公開します。" : "This publishes all pending changes to the CMS, including other drafts.")
+  : (ja ? "以下の変更を下書きに保存します。公開はしません。" : "These changes will be saved as drafts. The published site stays unchanged.")}</p>`}
+<p>${Object.entries(view.counts).map(([name, count]) => (ja ? counts[name] ?? name : name) + " " + count).join(" · ")}</p>
+<details><summary>${ja ? "確認用ダイジェスト" : "Review digest"}</summary><code class="zc-teams-mono">${view.digest}</code></details>
+${view.total ? html`<p>${view.offset + 1}–${view.offset + view.rows.length} / ${view.total}</p>` : html`<p>${ja ? "変更なし" : "No changes"}</p>`}
+${view.rows.map(renderChange)}
+<nav class="zc-teams-actions">
+${view.offset > 0 && html`<a class="zc-button" href="${view.href}?offset=${view.offset - 25}">${ja ? "前へ" : "Previous"}</a>`}
+${view.offset + view.rows.length < view.total && html`<a class="zc-button" href="${view.href}?offset=${view.offset + 25}">${ja ? "次へ" : "Next"}</a>`}
+</nav>
+${view.state === "pending" && view.csrf && view.total > 0 && html`<form method="post" action="${view.href}" class="zc-teams-actions">
+<input type="hidden" name="csrf" value="${view.csrf}">
+<button class="zc-button zc-button--primary" name="decision" value="approve">${publish ? (ja ? "全変更の公開を承認" : "Approve publication of all changes") : (ja ? "下書きの保存を承認" : "Approve saving drafts")}</button>
+<button class="zc-button" name="decision" value="reject">${ja ? "拒否" : "Reject"}</button></form>`}
+</section>` });
+    },
     async fetch(request, env, executionContext) {
       return await handle(request, env, executionContext) ?? refusalPage(contextFor(request), 404, null);
     },

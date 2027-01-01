@@ -2,6 +2,8 @@
 // The host owns sign-in and membership (`authorize`), the page renderer (`pages`) and the hosted Content store the
 // workspace publishes to (`publish`). This module owns the workspace records, their per-domain compare-and-swap, upload
 // bytes and the reviewed publish. Portable: no Node, filesystem or credentials.
+import { adminPageResponse, type AdminPageService } from "../shared/admin-page-access";
+import { parseAdminPages, type AdminPageConfig } from "../shared/admin-pages";
 import { applyComposerPublish, planComposerPublish, type ComposerPublishSource } from "../hosted-content/sync";
 import { isHostedContentError, type HostedStorage } from "../hosted-content/types";
 import type { D1DatabaseLike } from "../hosted-content/d1";
@@ -32,6 +34,8 @@ export interface HostedAuthoringPublishOptions {
 }
 export interface HostedAuthoringServerOptions {
   db: D1DatabaseLike;
+  /** The same declarations used for the editor build and a per-request host authority. */
+  adminPages?: { pages: readonly AdminPageConfig[]; service: AdminPageService };
   /** Path prefix the routes answer under, for example `/projects/pinsel/api/authoring`. */
   basePath: string;
   /** Default: content, mapping, sitemap and assets. */
@@ -84,6 +88,7 @@ const refuse = (status: number, code: string, message: string, extra: Record<str
 
 export function createHostedAuthoringServer(options: HostedAuthoringServerOptions): HostedAuthoringServer {
   const base = `/${options.basePath.replace(/^\/+|\/+$/g, "")}`;
+  const adminPages = parseAdminPages(options.adminPages?.pages);
   const store = createD1HostedAuthoringStore(options.db, { domains: options.domains ?? HOSTED_AUTHORING_DOMAINS });
   const maxBody = options.maxBodyBytes ?? 16 * 1024 * 1024;
   let ready: Promise<unknown> | null = null;
@@ -122,15 +127,22 @@ export function createHostedAuthoringServer(options: HostedAuthoringServerOption
   }
   async function route(request: Request, path: string[]): Promise<Response> {
     const method = request.method;
+    const custom = path.length === 1 && path[0] === "admin-pages";
     const assetRoute = path[0] === "providers" && path[1] === "assets" && path.length === 2;
     const provider = !assetRoute && path[0] === "providers" && options.providers && path.length === 2;
     // A provider operation that is not offered is refused by the provider handler after the session check, as a read.
-    const action: HostedAuthoringAction = assetRoute ? hostedAssetAction(request.headers.get(HOSTED_ASSET_HEADERS.operation))
+    const action: HostedAuthoringAction = custom && adminPages.length > 0 ? "read" : assetRoute ? hostedAssetAction(request.headers.get(HOSTED_ASSET_HEADERS.operation))
       : provider ? hostedProviderAction(path[1]!, request.headers.get(FILE_PROVIDER_OPERATION_HEADER)) ?? "read"
       : path[0] === "publish" && path[1] === "apply" ? "publish" : method === "GET" || method === "HEAD" || (path[0] === "publish" && path[1] === "plan") || (path[0] === "pages" && path.length === 1) ? "read" : "write";
     const actor = await options.authorize(request, action);
     if (actor instanceof Response) return actor;
     if (!actor || typeof actor.actorId !== "string" || !actor.actorId) return refuse(403, "forbidden", "This account cannot use the authoring workspace.");
+    if (custom) {
+      if (!adminPages.length) return refuse(404, "not-found", "This workspace has no admin pages.");
+      if (method !== "POST") return refuse(405, "invalid", "Send a page request with POST.");
+      const result = await adminPageResponse(adminPages, options.adminPages?.service, request, await jsonBody(request), actor.actorId);
+      return json(result.status, result.body);
+    }
     await initialized();
     const [area, name, verb, ...rest] = path;
     if (assetRoute) return assets ? handleHostedAssetRequest(assets, request) : refuse(404, "not-found", "This workspace has no upload storage.");
@@ -200,3 +212,7 @@ export { AUTHORING_MAX_RECORD_BYTES, AUTHORING_SCHEMA_VERSION, AUTHORING_TABLE_D
 export { WORKSPACE_CONTENT_PROVIDER_ID, contentRecordsFromHostedProvider, contentRecordsFromSeed, hostedProviderFromContentRecords } from "./content-records";
 export { createHostedSitePages, hostedPageRequest, type HostedPageIdentity, type HostedPageRenderer, type HostedPageRequest, type HostedSitePages, type HostedSitePagesOptions } from "./pages";
 export { applyWorkspaceStructure, type HostedWorkspaceStructure, type StructureOutcome } from "./structure";
+export { existingAuthoringWorkspace, type AuthoringGrant, type AuthoringOptions } from "./mcp-access";
+export { AUTHORING_LEDGER_SCHEMA, createD1AuthoringLedger } from "./mcp-ledger";
+export { createHostedAuthoringMcpHandler, createHostedAuthoringMcpSession } from "./mcp";
+export { createHostedAuthoringReviewHandler, type AuthoringReviewOptions } from "./mcp-review";

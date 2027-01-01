@@ -30,7 +30,7 @@ const PARAMS: Record<RouteIntentRoute, readonly string[]> = { composer: ["provid
 export const isIntentProviderId = (value: unknown): value is string => typeof value === "string" && /^[a-z0-9](?:[a-z0-9_-]{0,126}[a-z0-9])?$/.test(value);
 
 /** Keep visitor URL bytes intact; route membership is checked against the captured Sitemap. */
-function isNativeVisitorUrl(value: string): boolean {
+export function isNativeVisitorUrl(value: string): boolean {
   if (!value.startsWith("/") || value.startsWith("//") || value.length > 8192 || (value.includes("\\") || [...value].some(character => character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127)) || /%(?![a-f0-9]{2})/iu.test(value)) return false;
   try { return new URL(value, "https://visitor.invalid").origin === "https://visitor.invalid"; } catch { return false; }
 }

@@ -238,7 +238,7 @@ async function editorial(store: TransactionalContentStore, operation: string, pa
 
 // The code's project with this workspace's Content in place of its own; the code names its provider differently, so its
 // references are renamed to the workspace provider first.
-async function workspaceProject(store: TransactionalContentStore, sourceProject: HostedProviderRequest["sourceProject"]): Promise<SiteProject> {
+export async function workspaceProject(store: TransactionalContentStore, sourceProject: HostedProviderRequest["sourceProject"]): Promise<SiteProject> {
   const { models, entries } = await store.readAll();
   const code = sourceProject ? structuredClone(await sourceProject()) : undefined;
   const codeProviderId = code?.providers.content[0]?.id;

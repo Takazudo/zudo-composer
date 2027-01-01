@@ -1,7 +1,6 @@
 declare const TEAM_ROLES: readonly ["admin", "member", "revoked"];
 type TeamRole = (typeof TEAM_ROLES)[number];
-/** OAuth app scopes; `propose` is the remote MCP propose profile. */
-declare const APP_SCOPES: readonly ["read", "propose", "publish"];
+declare const APP_SCOPES: readonly ["read", "propose", "publish", "mcp:read", "mcp:propose", "mcp:edit", "mcp:bulk", "mcp:lifecycle", "mcp:assets", "mcp:publish", "mcp:audit"];
 type AppScope = (typeof APP_SCOPES)[number];
 
 /**
@@ -10,6 +9,10 @@ type AppScope = (typeof APP_SCOPES)[number];
  */
 interface OAuthConsentView {
     action: string;
+    authoring?: {
+        environment: string;
+        returnHost: string;
+    };
     client: {
         id: string;
     };
@@ -150,6 +153,7 @@ interface TeamsPasswordOptions {
 
 /** A protected resource of one project: an exact path on AUTH_ORIGIN and the scopes it understands. */
 interface OAuthResource {
+    authoringEnvironment?: string;
     path: string;
     projectId: string;
     scopes: readonly AppScope[];
@@ -287,6 +291,7 @@ interface TeamsConsoleLabels {
     appRevoked: string;
     scopeNames: Readonly<Record<string, string>>;
     scopeDescriptions: Readonly<Record<string, string>>;
+    consentDestination?: string;
     consentTitle: string;
     consentIntro: string;
     consentResource: string;
@@ -498,6 +503,10 @@ interface DocumentViewProps {
  * `allow` | `deny` and one `scope` field per selected scope; nothing is preselected.
  */
 interface ConsentViewProps {
+    authoring?: {
+        environment: string;
+        returnHost: string;
+    };
     action: string;
     clientId: string;
     project: ConsoleProjectRef;
@@ -628,7 +637,33 @@ interface ConsoleHostPage {
 interface TeamsConsoleContext {
     waitUntil(promise: Promise<unknown>): void;
 }
+interface TeamsReviewPage {
+    projectId: string;
+    href: string;
+    kind: "content" | "publish";
+    state: string;
+    digest: string;
+    client: string;
+    environment: string;
+    destination: string;
+    counts: Record<string, number>;
+    offset: number;
+    total: number;
+    rows: unknown[];
+    csrf: string | null;
+}
 interface TeamsConsole {
+    /** The controller gets a project actor and form proof, without session details or account data. */
+    withReview?(request: Request, env: HostedTeamsEnv, projectId: string, minimum: "member" | "admin", action: (session: {
+        actor: {
+            userId: string;
+            projectId: string;
+            role: "member" | "admin";
+        };
+        sign(binding: string): Promise<string>;
+        decision(binding: string): Promise<"approve" | "reject" | null>;
+    }) => Promise<Response>): Promise<Response>;
+    reviewPage?(request: Request, env: HostedTeamsEnv, view: TeamsReviewPage): Promise<Response>;
     /** Handle a console request; any other path answers the console's 404 page. */
     fetch(request: Request, env: HostedTeamsEnv, context?: TeamsConsoleContext): Promise<Response>;
     /** Handle a console request, or answer null for a path the console does not own so the host can route it. */
@@ -652,7 +687,7 @@ declare class TeamsConsoleConfigurationError extends Error {
 }
 /** A stylesheet response for hosts that route `console.css` themselves. */
 declare function consoleStylesheetResponse(css: string): Response;
-declare function createTeamsConsole(options?: TeamsConsoleOptions): TeamsConsole;
+declare function createTeamsConsole(options?: TeamsConsoleOptions): TeamsConsole & Required<Pick<TeamsConsole, "reviewPage" | "withReview">>;
 
 declare const SHAPES: {
     readonly "arrow-left": "m12 19-7-7 7-7M19 12H5";

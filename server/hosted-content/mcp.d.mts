@@ -493,6 +493,16 @@ interface McpToolDescriptor {
     description?: string;
     inputSchema: Record<string, unknown>;
     outputSchema?: Record<string, unknown>;
+    annotations?: {
+        readOnlyHint: boolean;
+        destructiveHint: boolean;
+        idempotentHint: boolean;
+        openWorldHint: boolean;
+    };
+    securitySchemes?: readonly {
+        type: "oauth2";
+        scopes: readonly string[];
+    }[];
 }
 /** One grant's tools. `list()` answers null when the grant is no longer usable. */
 interface McpToolSession {
@@ -559,6 +569,8 @@ interface StreamableHttpMcpOptions<Grant> {
     serverInfo?: McpServerInfo;
     instructions?: string;
     maxBodyBytes?: number;
+    /** Opt-in strict responses for hosts enforcing per-tool OAuth permissions. */
+    authoring?: boolean;
 }
 /**
  * MCP Streamable HTTP, stateless: one JSON-RPC message per POST with a JSON response, no Mcp-Session-Id and no
