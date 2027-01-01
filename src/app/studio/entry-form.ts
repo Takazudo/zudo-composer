@@ -87,7 +87,7 @@ export function createEntryForm(studio: StudioState, key: string): EntryForm | n
     // commit. Do not submit those same values again under another key.
     // A failed preliminary read for another edit did not resolve this write.
     if (local?.submitted && changedFields(local.submitted, local.values).length === 0) {
-      return { status: "unconfirmed" as const, draft: local, message: "The last save is unconfirmed. Keep a copy of your edits and reload to check." };
+      return { status: "unconfirmed" as const, draft: local, message: studio.frame.labels.lastUnconfirmed };
     }
     return state?.status === "failed" && local ? state : undefined;
   });

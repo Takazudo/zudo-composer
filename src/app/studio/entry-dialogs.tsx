@@ -151,16 +151,17 @@ const UNSAVED = "Save or cancel your changes first.";
 
 export function HistoryDialog({ studio, entry, readFiles, onClose }: EntryDialogProps & NamedValuesProps): Child {
   const form = createEntryForm(studio, entry);
+  const { labels } = studio.frame;
   const editorial = form && studio.actions.store(form.ref.providerId)?.editorial;
   if (!form) return null;
   const names = valueNames(studio, readFiles);
   return (
-    <Dialog open size="wide" class="cms-ui" title="History" onClose={onClose}>
+    <Dialog open size="wide" class="cms-ui" title={labels.history} closeLabel={labels.close} onClose={onClose}>
       <p class="cms-dialog-lead">{form.title} · {form.type.name}</p>
       {editorial ? (
-        <EntryHistory editorial={editorial} entry={form.ref} fields={form.type.model.document.fields} say={(field, value) => valueText(field, value, names)} refreshKey={computed(() => form.record.value?.generation ?? 0)}
-          blocked={computed(() => (form.dirty.value ? UNSAVED : null))} onRestored={() => studio.site.refresh()} />
-      ) : <p>This project keeps no versions of its entries.</p>}
+        <EntryHistory labels={labels} editorial={editorial} entry={form.ref} fields={form.type.model.document.fields} say={(field, value) => valueText(field, value, names)} refreshKey={computed(() => form.record.value?.generation ?? 0)}
+          blocked={computed(() => (form.dirty.value ? labels.historyBlocked : null))} onRestored={() => studio.site.refresh()} />
+      ) : <p>{labels.historyDisabled}</p>}
     </Dialog>
   );
 }
@@ -183,12 +184,13 @@ type Side = "mine" | "theirs";
 /** Fields saved elsewhere while they were edited here: the author picks one value for each. */
 export function ClashDialog({ studio, dialog, readFiles, onClose }: NamedValuesProps & { studio: StudioState; dialog: Extract<StudioDialog, { kind: "clash" }>; onClose: () => void }): Child {
   const { entry, fields, saved } = dialog;
+  const { labels } = studio.frame;
   const { site } = studio;
   const form = createEntryForm(studio, entry);
   if (!form) return null;
   const keep = new Map(fields.map((id) => [id, signal<string | null>("mine" satisfies Side)]));
   const names = valueNames(studio, readFiles);
-  const say = (field: ContentFieldDefinition | undefined, value: JsonValue | undefined) => (field && valueText(field, value, names)) || "Empty";
+  const say = (field: ContentFieldDefinition | undefined, value: JsonValue | undefined) => (field && valueText(field, value, names)) || labels.empty;
   const save = () => {
     const draft = site.drafts.get(entry);
     if (!draft) { onClose(); return; }
@@ -214,18 +216,18 @@ export function ClashDialog({ studio, dialog, readFiles, onClose }: NamedValuesP
     </label>
   );
   return (
-    <Dialog open size="picker" class="cms-ui" title="Changed in two places" lightDismiss={false} onClose={onClose} footer={<>
-      <Button on:click={onClose}>Keep editing</Button>
-      <Button variant="primary" on:click={save}><LineIcon name="check" size={17} />Save draft</Button>
+    <Dialog open size="picker" class="cms-ui" title={labels.conflict} closeLabel={labels.close} lightDismiss={false} onClose={onClose} footer={<>
+      <Button on:click={onClose}>{labels.keepEditing}</Button>
+      <Button variant="primary" on:click={save}><LineIcon name="check" size={17} />{labels.saveDraft}</Button>
     </>}>
-      <p>{fields.length === 1 ? "This field was saved elsewhere while you were editing it. Choose the value to keep." : "These fields were saved elsewhere while you were editing them. Choose the values to keep."}</p>
+      <p>{labels.conflictHelp(fields.length)}</p>
       {fields.map((id) => {
         const field = form.type.model.document.fields.find((candidate) => candidate.id === id);
         return (
           <fieldset key={id} class="cms-clash">
             <legend>{field?.label ?? id}</legend>
-            {option(id, "mine", "Your text", computed(() => say(field, form.values.value[id])))}
-            {option(id, "theirs", "Saved elsewhere", computed(() => say(field, saved[id])))}
+            {option(id, "mine", labels.mine, computed(() => say(field, form.values.value[id])))}
+            {option(id, "theirs", labels.theirs, computed(() => say(field, saved[id])))}
           </fieldset>
         );
       })}

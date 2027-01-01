@@ -1,5 +1,6 @@
 import { computed, For, getScope, Show, signal, type Child, type ReadonlySignal } from "@takazudo/zfb/zudo-react";
 import type { JsonValue } from "@zudo-composer/component-contract";
+import { defaultEditorLabels, type EditorLabels } from "../../app/editor-locale";
 import { formatMoment } from "../../components/format-moment";
 import { LineIcon } from "../../components/icons/line-icon";
 import { Rebuild } from "../../components/rebuild";
@@ -9,23 +10,9 @@ import { EditorialError, type ContentEditorialBoundary, type EditorialComparison
 import "./entry-history.css";
 
 const PAGE_SIZE = 10;
-const OPERATION_LABELS: Record<string, string> = {
-  initial: "Before history began",
-  save: "Saved",
-  "set-fields": "Edited",
-  "restore-revision": "Restored",
-  "remove-field": "Field removed",
-};
-const SOURCE_LABELS: Record<string, string> = {
-  "content-editor": "Editor",
-  "content-ai": "AI proposal",
-  "content-store": "Project",
-  "existing-content": "Project",
-  "hosted-authoring": "Editor",
-  "hosted-authoring-seed": "Project",
-};
 
 export interface EntryHistoryProps {
+  labels?: EditorLabels;
   editorial: ContentEditorialBoundary;
   /** Fixed for this history's lifetime. */
   entry: ContentEntryRef;
@@ -44,11 +31,19 @@ export interface EntryHistoryProps {
  * Restore writes its values as a new version, so nothing in the list is ever
  * replaced.
  */
-export function EntryHistory({ editorial, entry, fields, say, refreshKey, blocked, onRestored }: EntryHistoryProps): Child {
+export function EntryHistory({ labels = defaultEditorLabels, editorial, entry, fields, say, refreshKey, blocked, onRestored }: EntryHistoryProps): Child {
   const scope = getScope();
+  const operations = new Map([
+    ["initial", labels.initial], ["save", labels.saved], ["set-fields", labels.edited],
+    ["restore-revision", labels.restoredAction], ["remove-field", labels.removedField],
+  ]);
+  const sources = new Map([
+    ["content-editor", labels.editor], ["content-ai", labels.aiProposal], ["content-store", labels.project],
+    ["existing-content", labels.project], ["hosted-authoring", labels.editor], ["hosted-authoring-seed", labels.project],
+  ]);
   const revisions = signal<readonly EditorialRevision[]>([]);
   const cursor = signal<string | null>(null);
-  const status = signal("Loading…");
+  const status = signal(labels.loading);
   const restored = signal("");
   const comparison = signal<{ revisionId: string; value: EditorialComparison } | null>(null);
   const refusal = signal<{ message: string; diagnostics: readonly EditorialFieldDiagnostic[] } | null>(null);
@@ -63,7 +58,7 @@ export function EntryHistory({ editorial, entry, fields, say, refreshKey, blocke
   });
   const refuse = (cause: unknown) => {
     if (scope.abortSignal.aborted) return;
-    refusal.value = { message: cause instanceof Error ? cause.message : "It did not work. Try again.", diagnostics: cause instanceof EditorialError ? cause.diagnostics : [] };
+    refusal.value = { message: cause instanceof Error ? cause.message : labels.tryAgain, diagnostics: cause instanceof EditorialError ? cause.diagnostics : [] };
   };
 
   let load = 0;
@@ -78,8 +73,8 @@ export function EntryHistory({ editorial, entry, fields, say, refreshKey, blocke
     void editorial.listRevisions({ entry, limit: PAGE_SIZE }).then((page) => {
       if (!live()) return;
       revisions.value = page.revisions; cursor.value = page.nextCursor;
-      status.value = page.revisions.length ? "" : "No saved versions yet. The first save starts the history.";
-    }, (cause: unknown) => { if (live()) status.value = cause instanceof Error ? cause.message : "The history is unavailable."; });
+      status.value = page.revisions.length ? "" : labels.noVersions;
+    }, (cause: unknown) => { if (live()) status.value = cause instanceof Error ? cause.message : labels.historyUnavailable; });
   });
 
   const loadOlder = async () => {
@@ -109,7 +104,7 @@ export function EntryHistory({ editorial, entry, fields, say, refreshKey, blocke
       await onRestored();
       if (scope.abortSignal.aborted) return;
       comparison.value = null;
-      restored.value = `Version ${revision.sequence} is restored as a new version.`;
+      restored.value = labels.restored(revision.sequence);
       generation.value += 1;
     } catch (cause) { refuse(cause); }
     finally { if (!scope.abortSignal.aborted) busy.value = null; }
@@ -130,37 +125,36 @@ export function EntryHistory({ editorial, entry, fields, say, refreshKey, blocke
         <For each={revisions} by={(revision) => revision.id}>{(slot, index) => {
           const revision = slot.value;
           const open = computed(() => (comparison.value?.revisionId === revision.id ? comparison.value.value : null));
-          const name = <span class="cms-sr-only">{`version ${revision.sequence}`}</span>;
           return (
             <li data-revision-sequence={revision.sequence}>
               <div class="cms-history__row">
                 <span class="cms-history__number">{revision.sequence}</span>
                 <span class="cms-history__what">
-                  <b>{OPERATION_LABELS[revision.operation.kind] ?? revision.operation.kind}</b>
-                  <span><time datetime={revision.createdAt}>{formatMoment(revision.createdAt)}</time> · {SOURCE_LABELS[revision.source] ?? revision.source}</span>
+                  <b>{operations.get(revision.operation.kind) ?? revision.operation.kind}</b>
+                  <span><time datetime={revision.createdAt}>{formatMoment(revision.createdAt)}</time> · {sources.get(revision.source) ?? revision.source}</span>
                 </span>
-                <Show when={computed(() => index.value > 0)} fallback={() => <span class="cms-history__now">Current</span>}>{() => <>
-                  <Button size="sm" variant="ghost" aria-expanded={computed(() => open.value !== null)} on:click={() => void compare(revision.id)}>Compare {name}</Button>
-                  <Button size="sm" busy={computed(() => busy.value === revision.id)} disabled={computed(() => busy.value !== null || blocked.value !== null)} on:click={() => void restore(revision)}><LineIcon name="rotate-ccw" size={14} />Restore {name}</Button>
+                <Show when={computed(() => index.value > 0)} fallback={() => <span class="cms-history__now">{labels.current}</span>}>{() => <>
+                  <Button size="sm" variant="ghost" aria-label={labels.compareVersion(revision.sequence)} aria-expanded={computed(() => open.value !== null)} on:click={() => void compare(revision.id)}>{labels.compare}</Button>
+                  <Button size="sm" aria-label={labels.restoreVersion(revision.sequence)} busy={computed(() => busy.value === revision.id)} disabled={computed(() => busy.value !== null || blocked.value !== null)} on:click={() => void restore(revision)}><LineIcon name="rotate-ccw" size={14} />{labels.restore}</Button>
                 </>}</Show>
               </div>
               <Rebuild value={open}>{(value) => value === null ? null : value.differences.length ? (
                 <table class="cms-diff">
-                  <thead><tr><th scope="col">Field</th><th scope="col">Version {revision.sequence}</th><th scope="col">Current</th></tr></thead>
+                  <thead><tr><th scope="col">{labels.field}</th><th scope="col">{labels.version(revision.sequence)}</th><th scope="col">{labels.current}</th></tr></thead>
                   <tbody>{value.differences.map((difference) => (
                     <tr data-field-id={difference.fieldId}>
-                      <th scope="row">{difference.removedFromDefinition ? `${difference.label} (removed field)` : label(difference.fieldId)}</th>
+                      <th scope="row">{difference.removedFromDefinition ? labels.removedFieldName(difference.label) : label(difference.fieldId)}</th>
                       <td>{words(difference.fieldId, difference.before)}</td>
                       <td>{words(difference.fieldId, difference.after)}</td>
                     </tr>
                   ))}</tbody>
                 </table>
-              ) : <p class="cms-history__status">The same values as now.</p>}</Rebuild>
+              ) : <p class="cms-history__status">{labels.sameValues}</p>}</Rebuild>
             </li>
           );
         }}</For>
       </ol>
-      <Show when={computed(() => cursor.value !== null)}>{() => <Button size="sm" busy={reading} on:click={() => void loadOlder()}>Show older versions</Button>}</Show>
+      <Show when={computed(() => cursor.value !== null)}>{() => <Button size="sm" busy={reading} on:click={() => void loadOlder()}>{labels.olderVersions}</Button>}</Show>
     </div>
   );
 }

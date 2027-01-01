@@ -5,6 +5,7 @@
 import { EditorialError, sameEditorialValue, type ContentEditorialBoundary, type EditorialFieldDiagnostic } from "../../content/editorial";
 import { createContentEntryRecord, type ContentStore } from "../../content/library";
 import type { ContentEntryRef } from "../../content/model";
+import { defaultEditorLabels, type EditorLabels } from "../editor-locale";
 import { changedFields, editedFields, type EntryDraft, type EntryValues } from "./entry-drafts";
 
 export type EditableContentStore = Pick<ContentStore, "getEntry" | "putEntry"> & { editorial?: ContentEditorialBoundary };
@@ -22,6 +23,7 @@ export type SaveOutcome =
   | { readonly status: "failed"; readonly message: string };
 
 export interface SaveOptions {
+  readonly labels?: EditorLabels;
   readonly store: EditableContentStore;
   readonly draft: EntryDraft;
   /** Fields where the value typed here wins over one saved elsewhere. */
@@ -32,16 +34,16 @@ export interface SaveOptions {
 
 const ATTEMPTS = 4;
 
-export async function saveEntryDraft({ store, draft, keepMine = new Set(), onDispatch, operationKey = () => `draft-${crypto.randomUUID()}` }: SaveOptions): Promise<SaveOutcome> {
+export async function saveEntryDraft({ store, draft, labels = defaultEditorLabels, keepMine = new Set(), onDispatch, operationKey = () => `draft-${crypto.randomUUID()}` }: SaveOptions): Promise<SaveOutcome> {
   const editorial = store.editorial;
-  if (!editorial) return { status: "failed", message: "This project can only be read here." };
+  if (!editorial) return { status: "failed", message: labels.readOnly };
   const entry = draft.ref;
   let created = false;
   try {
     if (draft.base === null) {
       // The blank Entry would stay behind if the site then refused its values.
       const refused = await editorial.checkValues?.({ entry, values: draft.values });
-      if (refused?.length) return { status: "invalid", message: "The site's rules refused this entry. Nothing was saved.", diagnostics: refused };
+      if (refused?.length) return { status: "invalid", message: labels.saveRejected, diagnostics: refused };
       created = await createBlank(store, entry);
     }
     const mine = editedFields(draft);
@@ -57,7 +59,7 @@ export async function saveEntryDraft({ store, draft, keepMine = new Set(), onDis
       if (changed.length === 0) {
         // A no-op cannot supersede an earlier write that may still commit.
         if (draft.submitted && changedFields(draft.submitted, draft.values).length) {
-          return { status: "unconfirmed", prior: true, message: "An earlier save may still be in progress. Keep a copy of your edits and reload to check." };
+          return { status: "unconfirmed", prior: true, message: labels.earlierSave };
         }
         return { status: "saved", values: next, created };
       }
@@ -76,14 +78,14 @@ export async function saveEntryDraft({ store, draft, keepMine = new Set(), onDis
         // The answer was lost, not necessarily the write: ask for the receipt before trying again.
         const receipt = await editorial.readOperation({ entry, operationKey: request.operationKey }).catch(() => null);
         if (receipt) return { status: "saved", values: next, created };
-        return { status: "unconfirmed", message: "Keep a copy of your edits. Reload to check whether the draft was saved." };
+        return { status: "unconfirmed", message: labels.saveUnconfirmed };
       }
     }
-    return { status: "failed", message: "Other saves kept getting in first. Try again." };
+    return { status: "failed", message: labels.saveBusy };
   } catch (cause) {
     if (cause instanceof EditorialError && cause.code === "invalid-value") return { status: "invalid", message: cause.message, diagnostics: cause.diagnostics };
     if (cause instanceof EditorialError && cause.code === "not-found") return { status: "gone" };
-    return { status: "failed", message: cause instanceof Error ? cause.message : "The draft could not be saved." };
+    return { status: "failed", message: cause instanceof Error ? cause.message : labels.saveFailed };
   }
 }
 

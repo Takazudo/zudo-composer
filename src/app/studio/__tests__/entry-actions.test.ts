@@ -5,6 +5,7 @@ import { createDemoWorkspaceProviders } from "../../../hosted-demo/workspaces";
 import type { SiteProject } from "../../../site-project/model/types";
 import type { PageMetadataBinding } from "../../../site-project/page-head";
 import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-lock";
+import { defaultEditorLabels } from "../../editor-locale";
 import { computeSiteProjectRevision } from "../../empty-site-project";
 import { createProductionProviderIntegration, type ContentPublishing, type PublishedContent } from "../../provider-integration";
 import { EditorialError } from "../../../content/editorial";
@@ -39,7 +40,7 @@ async function open(publishedContent?: () => Promise<PublishedContent | null>, p
   site.start();
   const { store } = integration.contentProvider;
   const studio = {
-    site, frame: { notify: vi.fn() } as never, version: signal<PreviewVersion>("original"), inspect: signal(false), query: signal(""), status: signal<EntryFilter>("published"),
+    site, frame: { labels: defaultEditorLabels, notify: vi.fn() } as never, version: signal<PreviewVersion>("original"), inspect: signal(false), query: signal(""), status: signal<EntryFilter>("published"),
     dialog: signal<StudioDialog | null>(null), entryKey: signal<string | null>(key), closeEntry: vi.fn(), publishing,
   };
   const actions = createEntryActions(studio, () => store);

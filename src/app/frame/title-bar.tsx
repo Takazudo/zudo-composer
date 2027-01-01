@@ -19,7 +19,7 @@ export interface TitleBarProps {
 export function TitleBar({ frame, title, icon, detail = "", children }: TitleBarProps): Child {
   return (
     <header class="cms-titlebar">
-      <IconButton icon="panel-left-open" label="Open navigation" class="cms-reopen" onClick={() => frame.openRail()} />
+      <IconButton icon="panel-left-open" label={frame.labels.openNavigation} class="cms-reopen" onClick={() => frame.openRail()} />
       <div class="cms-doc-title">
         {icon === undefined ? null : <LineIcon name={icon} size={21} />}
         <h1>{title}</h1>

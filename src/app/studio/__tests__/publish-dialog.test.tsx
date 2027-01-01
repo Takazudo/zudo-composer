@@ -6,6 +6,7 @@ import { brochurePack, brochureSite } from "../../../test/brochure-site";
 import { openStudio } from "../../../test/open-studio";
 import { fireEvent, settle } from "../../../test/render";
 import type { ContentPublishing, PublishPlan } from "../../provider-integration";
+import { initializeHostedEditorLocale, type EditorLabels } from "../../editor-locale";
 import { DraftsDialog } from "../list-dialogs";
 import { PublishDialog } from "../publish-dialog";
 
@@ -24,7 +25,7 @@ function edited(): { published: SiteProject; saved: SiteProject; nameField: stri
   return { published, saved, nameField };
 }
 
-async function open({ canPublish = true, apply = async () => ({ status: "applied" }), unsaved = false, ...given }: Partial<ContentPublishing> & { unsaved?: boolean; published?: SiteProject; saved?: SiteProject } = {}) {
+async function open({ canPublish = true, apply = async () => ({ status: "applied" }), unsaved = false, labels, ...given }: Partial<ContentPublishing> & { labels?: EditorLabels; unsaved?: boolean; published?: SiteProject; saved?: SiteProject } = {}) {
   const { published, saved, nameField } = { ...edited(), ...given };
   const plan: PublishPlan = { digest: "first", structureChanged: false, entries: [
     { entry: ref("course", "course-1"), change: "changed", fields: [nameField] },
@@ -33,10 +34,13 @@ async function open({ canPublish = true, apply = async () => ({ status: "applied
   ] };
   const offered = { canPublish, plan: vi.fn(given.plan ?? (async () => plan)), apply: vi.fn(apply) };
   const opened = await openStudio(saved, {
-    pack: createComposerComponentProvider(brochurePack), published, publishing: offered,
-    children: (studio) => <Show when={computed(() => studio.dialog.value !== null)}>{() => (studio.dialog.value?.kind === "drafts"
-      ? <DraftsDialog studio={studio} onClose={() => {}} onReset={() => {}} />
-      : <PublishDialog studio={studio} publishing={offered} onClose={() => { studio.dialog.value = null; }} />)}</Show>,
+    pack: createComposerComponentProvider(brochurePack), published, publishing: offered, labels,
+    children: (studio) => <>
+      <Show when={computed(() => studio.dialog.value?.kind === "drafts")}>{() =>
+        <DraftsDialog studio={studio} onClose={() => { studio.dialog.value = null; }} onReset={() => {}} />}</Show>
+      <Show when={computed(() => studio.dialog.value?.kind === "publish")}>{() =>
+        <PublishDialog studio={studio} publishing={offered} onClose={() => { studio.dialog.value = null; }} />}</Show>
+    </>,
   });
   if (unsaved) opened.studio.site.drafts.edit(ref("course", "course-2"), {}, { [nameField]: "Oils" });
   return { ...opened, plan, offered, saved, nameField };
@@ -48,6 +52,38 @@ beforeEach(() => { vi.stubGlobal("matchMedia", () => ({ matches: false, addEvent
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("publishing from the drafts", () => {
+  const ja = initializeHostedEditorLocale(document.implementation.createHTMLDocument().documentElement, "ja-JP");
+
+  it("keeps Japanese review separate from applying the reviewed digest", async () => {
+    const { studio, view, offered } = await open({ labels: ja, unsaved: true });
+    studio.dialog.value = { kind: "drafts" };
+    await settle();
+    expect(view.getByRole("dialog", { name: "下書き" })).toBeTruthy();
+    fireEvent.click(view.getByRole("button", { name: "公開…" }));
+    await vi.waitFor(() => {
+      expect(view.getByRole("status").textContent).toBe("公開すると、3件のエントリーに変更が反映されます。");
+      expect(rows(view)).toEqual(["Life drawingCourse · Name", "EtchingCourse · 新規", "PrintmakingCourse · 削除"]);
+    });
+    expect(view.getByText("未保存の変更は公開されません（1件）。")).toBeTruthy();
+    expect(offered.apply).not.toHaveBeenCalled();
+    fireEvent.click(view.getByRole("button", { name: "公開" }));
+    await vi.waitFor(() => expect(studio.dialog.value).toBeNull());
+    expect(offered.apply.mock.calls).toEqual([["first"]]);
+    expect(studio.frame.toast.value).toBe("CMS に公開しました");
+  });
+
+  it("explains the admin restriction in Japanese without granting access", async () => {
+    const { studio, view, offered } = await open({ labels: ja, canPublish: false });
+    studio.dialog.value = { kind: "drafts" };
+    await settle();
+    const publish = view.getByRole("button", { name: "公開…" }) as HTMLButtonElement;
+    expect([publish.disabled, publish.title]).toEqual([true, "公開できるのは管理者だけです"]);
+    expect(view.getByText(/管理者が変更を公開するまで/)).toBeTruthy();
+    expect(view.queryByRole("button", { name: "すべての下書きをリセット" })).toBeNull();
+    expect(offered.plan).not.toHaveBeenCalled();
+    expect(offered.apply).not.toHaveBeenCalled();
+  });
+
   it("shows what changes before it publishes exactly that", async () => {
     const { studio, view, offered } = await open({ unsaved: true });
     const refreshed = vi.spyOn(studio.site, "refreshPublished");
@@ -63,6 +99,23 @@ describe("publishing from the drafts", () => {
     await vi.waitFor(() => expect(studio.dialog.value).toBeNull());
     expect(offered.apply.mock.calls).toEqual([["first"]]);
     expect(refreshed).toHaveBeenCalled();
+  });
+
+  it("keeps a stale Japanese review open and preserves host diagnostics", async () => {
+    const { studio, view, offered } = await open({ labels: ja });
+    offered.apply.mockRejectedValueOnce(Object.assign(new Error("Moved"), { code: "revision-conflict" }))
+      .mockRejectedValueOnce(Object.assign(new Error("Heading must be unique"), { code: "invalid-value" }));
+    studio.dialog.value = { kind: "publish" };
+    await vi.waitFor(() => expect(rows(view)).toHaveLength(3));
+    const publish = view.getByRole("button", { name: "公開" });
+    fireEvent.click(publish);
+    await vi.waitFor(() => expect(view.getByRole("alert")).toHaveTextContent(ja.publishConflict));
+    await vi.waitFor(() => expect(publish).toBeEnabled());
+    fireEvent.click(publish);
+    await vi.waitFor(() => expect(view.getByRole("alert")).toHaveTextContent(ja.publishRefused));
+    expect(view.getByText("Heading must be unique")).toBeTruthy();
+    expect(offered.apply).toHaveBeenCalledTimes(2);
+    expect(studio.dialog.value?.kind).toBe("publish");
   });
 
   it("reads the list again when something changed in between", async () => {

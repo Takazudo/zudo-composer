@@ -52,7 +52,7 @@ export function EntryList({ studio, entries, first, type, row = {} }: EntryListP
   return (
     <div class="cms-entry-list">
       <For each={shown} by={(key) => key}>{(key) => (
-        <EntryRow site={studio.site} entry={key.value} href={computed(() => studio.hrefForEntry(key.value))} onOpen={() => studio.openEntry(key.value)}
+        <EntryRow labels={studio.frame.labels} site={studio.site} entry={key.value} href={computed(() => studio.hrefForEntry(key.value))} onOpen={() => studio.openEntry(key.value)}
           onPoint={(on) => { studio.hovered.value = on ? key.value : null; }} {...row} />
       )}</For>
       <Show when={computed(() => total.value > first)}>{() => (

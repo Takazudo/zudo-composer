@@ -68,15 +68,16 @@ export function DraftsRow({ count, label = "Local drafts", onOpen }: { count: Ma
 
 /** Pages in Sitemap and Compositions, Content types in Content, rules among the Content rules, folders in Assets. */
 export function StudioRail({ studio, assets }: { studio: StudioState; assets: AssetsState | null }): Child {
+  const { labels } = studio.frame;
   const lists = memo(() => (studio.mode.value === "sitemap" || studio.mode.value === "compositions" ? "pages" : studio.mode.value));
   return <>
     <Keyed value={lists} by={(kind) => kind}>{(kind) => {
       switch (kind.value) {
         case "content": return <>
-          <RailHead title="Content types" count={computed(() => studio.types.value.length)}>
-            <IconButton icon="settings-2" label="Sidebar order" onClick={() => { studio.dialog.value = { kind: "type-order" }; }} />
+          <RailHead title={labels.contentTypes} count={computed(() => studio.types.value.length)}>
+            <IconButton icon="settings-2" label={labels.sidebarOrder} onClick={() => { studio.dialog.value = { kind: "type-order" }; }} />
           </RailHead>
-          <SearchField value={studio.railFilter} label="Filter content types" placeholder="Filter content types…" clearLabel="Clear filter" />
+          <SearchField value={studio.railFilter} label={labels.filterContentTypes} placeholder={`${labels.filterContentTypes}…`} clearLabel={labels.clearFilter} />
           <TypeList studio={studio} />
         </>;
         case "rules": return <>
@@ -88,7 +89,7 @@ export function StudioRail({ studio, assets }: { studio: StudioState; assets: As
         default: return <PageRail studio={studio} />;
       }
     }}</Keyed>
-    <DraftsRow count={studio.draftCount} {...(studio.publishing ? { label: "Drafts" } : {})} onOpen={() => { studio.dialog.value = { kind: "drafts" }; }} />
+    <DraftsRow count={studio.draftCount} {...(studio.publishing ? { label: labels.drafts } : {})} onOpen={() => { studio.dialog.value = { kind: "drafts" }; }} />
   </>;
 }
 
