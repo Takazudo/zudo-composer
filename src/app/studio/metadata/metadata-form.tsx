@@ -163,7 +163,7 @@ function PageForm({ studio, context, page, form }: { studio: StudioState; contex
         ) : null}
         <Show when={drafted}>{() => <button type="button" class="cms-text-link cms-reset-one" on:click={restore}><LineIcon name="undo-2" size={14} />Discard metadata draft</button>}</Show>
       </div>
-      <SaveBar form={form} of="metadata" onCancel={cancel} />
+      <SaveBar labels={studio.frame.labels} form={form} of="metadata" onCancel={cancel} />
       <Show when={picking}>{() => context.renderAssetPicker!({
         kind: "image", current: imageRef(form, ogImage), title: "Social image",
         siteDefault: { ...fallbackImage.picker, name: site.name, chosen: ogImage === undefined || !own.value.includes(ogImage.id), cover: () => <Cover site={site} image={computed(() => undefined)} />, onSelect: () => { if (ogImage) form.change(ogImage.id, undefined); } },

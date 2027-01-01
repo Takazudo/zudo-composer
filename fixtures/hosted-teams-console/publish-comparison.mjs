@@ -32,13 +32,14 @@ export async function buildComparison() {
       });
       await page.clock.setFixedTime(screenTime);
       await page.goto(origin);
-      // The editor's own Publish dialog still uses English in both locales.
-      const dialog = page.getByRole("dialog", { name: "Publish", exact: true });
+      const action = locale === "ja" ? "公開" : "Publish";
+      const summary = locale === "ja" ? "公開すると、194件のエントリーに変更が反映されます。" : "194 entries change in the published content.";
+      const dialog = page.getByRole("dialog", { name: action, exact: true });
       const trigger = page.locator("#review");
-      const publish = dialog.getByRole("button", { name: "Publish", exact: true });
+      const publish = dialog.getByRole("button", { name: action, exact: true });
       const open = async () => {
         await trigger.press("Enter");
-        await dialog.getByText("194 entries change in the published content.", { exact: true }).waitFor();
+        await dialog.getByText(summary, { exact: true }).waitFor();
         await dialog.getByText("Question 193", { exact: true }).waitFor();
         assert.ok(await publish.isEnabled());
       };
@@ -71,7 +72,7 @@ export async function buildComparison() {
         assert.equal(measures.width, width, tag);
         assert.ok(measures.focusInside && !measures.clipped && measures.box >= 36, tag);
         await page.screenshot({ path: join(dir, tag + ".png") });
-        await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+        await dialog.getByRole("button", { name: locale === "ja" ? "キャンセル" : "Cancel", exact: true }).click();
         await closed();
         await open();
         await page.keyboard.press("Escape");

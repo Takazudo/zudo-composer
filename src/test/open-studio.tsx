@@ -3,6 +3,7 @@
 
 import { getScope, signal, type Child } from "@takazudo/zfb/zudo-react";
 import { expect, vi } from "vitest";
+import type { EditorLabels } from "../app/editor-locale";
 import { createFrameState } from "../app/frame/frame-state";
 import type { HostPresentation } from "../app/host-presentation";
 import type { ContentPublishing } from "../app/provider-integration";
@@ -15,6 +16,7 @@ import { render, settle, type RenderResult } from "./render";
 
 export interface OpenStudioOptions extends Partial<HostPresentation> {
   at?: string;
+  labels?: EditorLabels;
   /** Where the project's components come from; the demo pack without one. */
   pack?: Pick<SiteDataOptions, "catalog" | "manifest">;
   /** What visitors see: the project itself by default, null when the project cannot say. */
@@ -38,7 +40,7 @@ export interface OpenStudio {
 
 const address = () => window.location.pathname + window.location.search;
 
-export async function openStudio(project: SiteProject, { at = "/sitemapper", pack = activeComponentProvider, published = project, stored = {}, publishing, store = () => undefined, children, ...presentation }: OpenStudioOptions = {}): Promise<OpenStudio> {
+export async function openStudio(project: SiteProject, { at = "/sitemapper", labels, pack = activeComponentProvider, published = project, stored = {}, publishing, store = () => undefined, children, ...presentation }: OpenStudioOptions = {}): Promise<OpenStudio> {
   window.localStorage.clear();
   for (const [key, value] of Object.entries(stored)) window.localStorage.setItem(key, value);
   window.history.replaceState(null, "", at);
@@ -51,7 +53,7 @@ export async function openStudio(project: SiteProject, { at = "/sitemapper", pac
   let studio: StudioState | undefined;
   function Host(): Child {
     const scope = getScope();
-    studio = createStudioState({ scope, site, frame: createFrameState(scope), location, presentation: shown, order: createTypeOrder(), store, publishing });
+    studio = createStudioState({ scope, site, frame: createFrameState(scope, labels), location, presentation: shown, order: createTypeOrder(), store, publishing });
     scope.onActivate(() => {
       const follow = () => { location.value = address(); };
       const events = ["workspace-route-selection", "popstate"];

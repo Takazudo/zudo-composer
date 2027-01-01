@@ -4,6 +4,7 @@ import { activeComponentProvider } from "../../../features/composer/active-pack"
 import { createDemoWorkspaceProviders } from "../../../hosted-demo/workspaces";
 import { cleanup, fireEvent, render, settle } from "../../../test/render";
 import { loadSampleSiteProjectWithAssetLock } from "../../../test/sample-asset-lock";
+import { defaultEditorLabels } from "../../editor-locale";
 import { computeSiteProjectRevision } from "../../empty-site-project";
 import { createProductionProviderIntegration } from "../../provider-integration";
 import { createEntryActions, type EntryStore } from "../entry-actions";
@@ -46,7 +47,7 @@ async function open(kind: "reference" | "reference-list", links: Record<string, 
   });
   const guarded = new Proxy(store as unknown as Record<string, unknown>, { get: (target, name) => (name === "editorial" ? editorial : target[name as string]) }) as unknown as EntryStore;
   const notify = vi.fn();
-  const state = { site, frame: { notify }, version: signal("draft"), inspect: signal(true), query: signal(""), status: signal("all"), dialog: signal(null), entryKey: signal(entryKey(loops)), closeEntry: vi.fn() };
+  const state = { site, frame: { labels: defaultEditorLabels, notify }, version: signal("draft"), inspect: signal(true), query: signal(""), status: signal("all"), dialog: signal(null), entryKey: signal(entryKey(loops)), closeEntry: vi.fn() };
   const studio = { ...state, actions: createEntryActions(state as never, () => guarded) } as unknown as StudioState;
   const view = render(<InverseLinks studio={studio} entry={loops} inverse={inverse} />);
   const box = (name: string) => view.getByRole("checkbox", { name }) as HTMLInputElement;

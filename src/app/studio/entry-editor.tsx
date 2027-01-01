@@ -44,7 +44,7 @@ function MissingEntry({ studio }: { studio: StudioState }): Child {
   return (
     <div class="cms-no-hits" role="alert">
       <p>This entry does not exist any more.</p>
-      <Button on:click={() => studio.closeEntry()}>Back to content</Button>
+      <Button on:click={() => studio.closeEntry()}>{studio.frame.labels.backToContent}</Button>
     </div>
   );
 }
@@ -66,8 +66,8 @@ function OpenEntry({ studio, form, context, grip }: EntryEditorProps & { form: E
   const cancel = () => {
     if (!form.dirty.value) { studio.closeEntry(); return; }
     studio.dialog.value = {
-      kind: "confirm", title: "Discard unsaved changes?", action: "Discard changes",
-      message: form.fresh.value ? "This entry was never saved. Its text goes away." : "Your saved draft will not be affected.",
+      kind: "confirm", title: frame.labels.discardQuestion, action: frame.labels.discardChanges,
+      message: form.fresh.value ? frame.labels.unsavedEntry : frame.labels.savedUnaffected,
       run: () => { site.drafts.discard(key); studio.closeEntry(); },
     };
   };
@@ -78,7 +78,7 @@ function OpenEntry({ studio, form, context, grip }: EntryEditorProps & { form: E
   return (
     <Show when={computed(() => !form.missing.value)} fallback={() => <MissingEntry studio={studio} />}>{() => <>
       <div class="cms-edit-top" {...(grip ? { "on:pointerdown": grip.press } : {})}>
-        {grip ? <button type="button" class="cms-float__grip" aria-label="Move editor" title="Drag to move, or press the arrow keys" on:keydown={grip.nudge}><LineIcon name="grip-vertical" size={18} /></button> : <IconButton icon="chevron-left" label="Back to content" onClick={() => studio.closeEntry()} />}
+        {grip ? <button type="button" class="cms-float__grip" aria-label="Move editor" title="Drag to move, or press the arrow keys" on:keydown={grip.nudge}><LineIcon name="grip-vertical" size={18} /></button> : <IconButton icon="chevron-left" label={frame.labels.backToContent} onClick={() => studio.closeEntry()} />}
         <div class="cms-heading-pair"><span>{type.name}</span><h2 ref={heading} tabindex={-1} title={form.title}>{form.title}</h2></div>
         <span class="cms-spacer" />
         {grip ? <>
@@ -93,14 +93,14 @@ function OpenEntry({ studio, form, context, grip }: EntryEditorProps & { form: E
           {grip ? null : <Show when={computed(() => page.value !== undefined)}>{() => (
             <a class="cms-meta-shortcut cms-act" href={computed(() => (page.value ? studio.hrefForPage(page.value.pathname, { view: "metadata" }) : ""))}
               on:click={selects(() => { if (page.value) studio.openPage(page.value.pathname, { view: "metadata" }); })}>
-              <LineIcon name="globe" size={15} />Page metadata<span class="cms-spacer" /><code title={computed(() => page.value?.address ?? null)}>{computed(() => page.value?.address ?? "")}</code><LineIcon name="chevron-right" size={14} />
+              <LineIcon name="globe" size={15} />{frame.labels.pageMetadata}<span class="cms-spacer" /><code title={computed(() => page.value?.address ?? null)}>{computed(() => page.value?.address ?? "")}</code><LineIcon name="chevron-right" size={14} />
             </a>
           )}</Show>}
           <EntryFields studio={studio} form={form} context={context} heading={heading} />
           <div class="cms-origin"><LineIcon name="database" size={14} /><span>{`${type.modelId} / ${form.ref.recordId}`}</span></div>
           <EditorOptions studio={studio} form={form} />
         </div>
-        <SaveBar form={form} onCancel={cancel} />
+        <SaveBar labels={frame.labels} form={form} onCancel={cancel} />
       </form>
     </>}</Show>
   );
@@ -117,7 +117,7 @@ function EditorOptions({ studio, form }: { studio: StudioState; form: EntryForm 
       {option("git-fork", "Relationships", { kind: "relations", entry: key })}
       {option("code-2", "Raw", { kind: "values", entry: key })}
       <Show when={computed(() => !form.fresh.value)}>{() => <>
-        {option("history", "History", { kind: "history", entry: key })}
+        {option("history", studio.frame.labels.history, { kind: "history", entry: key })}
         <MoreActions studio={studio} form={form} />
       </>}</Show>
     </div>

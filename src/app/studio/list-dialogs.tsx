@@ -172,33 +172,33 @@ export function DraftsDialog({ studio, onClose, onReset }: { studio: StudioState
   const removed = memo(() => index.value?.removed ?? [], (left, right) => JSON.stringify(left) === JSON.stringify(right));
   const some = computed(() => drafts.value.length + removed.value.length > 0);
   const leave = (run: () => void) => { onClose(); run(); };
-  const { publishing } = studio;
+  const { publishing, frame: { labels } } = studio;
   const mayReset = onReset !== undefined && publishing?.canPublish !== false;
-  const explanation = publishing ? `Saved in the CMS for everyone on the team. The published content stays as it is until ${publishing.canPublish ? "you publish" : "an admin publishes"} these changes.`
+  const explanation = publishing ? labels.draftsHelp(publishing.canPublish)
     : studio.hostedDemo ? `Drafts are saved in this browser only. ${site.saved.value?.name ?? "The site"} stays unchanged.` : "Visitors do not see these changes until the next release.";
   return (
-    <Dialog open class="cms-ui" title={publishing ? "Drafts" : "Local drafts"} onClose={onClose} footer={<>
-      <Show when={computed(() => mayReset && some.value)}>{() => <Button variant="danger" on:click={() => onReset?.()}>Reset all drafts</Button>}</Show>
+    <Dialog open class="cms-ui" title={publishing ? labels.drafts : "Local drafts"} closeLabel={labels.close} onClose={onClose} footer={<>
+      <Show when={computed(() => mayReset && some.value)}>{() => <Button variant="danger" on:click={() => onReset?.()}>{labels.resetAll}</Button>}</Show>
       {publishing ? (
-        <Button variant="primary" disabled={!publishing.canPublish} title={publishing.canPublish ? null : "Only admins can publish"} on:click={() => { studio.dialog.value = { kind: "publish" }; }}>Publish…</Button>
+        <Button variant="primary" disabled={!publishing.canPublish} title={publishing.canPublish ? null : labels.adminOnly} on:click={() => { studio.dialog.value = { kind: "publish" }; }}>{labels.reviewPublish}</Button>
       ) : null}
     </>}>
       <p>{explanation}</p>
       <div class="cms-draft-list">
-        <Show when={some} fallback={() => <p class="cms-none">No saved drafts yet.</p>}>{() => <>
+        <Show when={some} fallback={() => <p class="cms-none">{labels.noDrafts}</p>}>{() => <>
           <For each={drafts} by={({ entry, page }) => `${entry}\n${page ?? ""}`}>{(draft) => {
             const { entry, page } = draft.value;
             return page !== undefined ? (
               <a class="cms-result cms-act" href={studio.hrefForPage(page, { view: "metadata" })} on:click={selects(() => leave(() => studio.openPage(page, { view: "metadata" })))}>
-                <LineIcon name="globe" size={16} /><b>{computed(() => index.value?.page(page)?.title ?? page)}</b><span>Page metadata</span>
+                <LineIcon name="globe" size={16} /><b>{computed(() => index.value?.page(page)?.title ?? page)}</b><span>{labels.pageMetadata}</span>
               </a>
-            ) : <EntryRow site={site} entry={entry} context href={computed(() => studio.hrefForEntry(entry))} onOpen={() => leave(() => studio.openEntry(entry))} />;
+            ) : <EntryRow labels={labels} site={site} entry={entry} context href={computed(() => studio.hrefForEntry(entry))} onOpen={() => leave(() => studio.openEntry(entry))} />;
           }}</For>
           <For each={removed} by={({ key }) => key}>{(row) => {
             const { type, title } = row.value;
             return (
               <button type="button" class="cms-result cms-act" on:click={() => leave(() => { studio.dialog.value = { kind: "trash", type }; })}>
-                <LineIcon name="archive" size={16} /><b>{title}</b><span>{computed(() => `${index.value?.type(type)?.name ?? type} · Removed`)}</span>
+                <LineIcon name="archive" size={16} /><b>{title}</b><span>{computed(() => `${index.value?.type(type)?.name ?? type} · ${labels.removed}`)}</span>
               </button>
             );
           }}</For>
@@ -218,7 +218,7 @@ export function NoticeDialog({ title, message, onClose }: { title: string; messa
  * button. When the answer cannot be carried out the question stays open and
  * says why.
  */
-export function ConfirmStep({ title, message, action, keep = "Keep editing", onConfirm, onClose }: { title: string; message: string; action: string; keep?: string; onConfirm: () => void | Promise<string | null>; onClose: () => void }): Child {
+export function ConfirmStep({ title, message, action, keep = "Keep editing", closeLabel, onConfirm, onClose }: { title: string; message: string; action: string; keep?: string; closeLabel?: string; onConfirm: () => void | Promise<string | null>; onClose: () => void }): Child {
   const stay = { current: null as HTMLButtonElement | null };
   const busy = signal(false);
   const refused = signal<string | null>(null);
@@ -231,7 +231,7 @@ export function ConfirmStep({ title, message, action, keep = "Keep editing", onC
     if (typeof answer === "string") refused.value = answer; else onClose();
   };
   return (
-    <Dialog open class="cms-ui" role="alertdialog" title={title} initialFocusRef={stay} onClose={leave} footer={<>
+    <Dialog open class="cms-ui" role="alertdialog" title={title} closeLabel={closeLabel} initialFocusRef={stay} onClose={leave} footer={<>
       <Button elementRef={stay} on:click={leave}>{keep}</Button>
       <Button variant="danger" busy={busy} on:click={() => void confirm()}>{action}</Button>
     </>}>

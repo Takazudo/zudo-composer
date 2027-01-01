@@ -8,6 +8,8 @@ import type { SiteProject } from "../../../site-project/model/types";
 import { brochurePack, brochurePresentation, brochureSite } from "../../../test/brochure-site";
 import { openStudio, type OpenStudioOptions } from "../../../test/open-studio";
 import { fireEvent, render, settle } from "../../../test/render";
+import { initializeHostedEditorLocale } from "../../editor-locale";
+import { SaveBar } from "../save-bar";
 import { ClashDialog } from "../entry-dialogs";
 import { createEntryForm } from "../entry-form";
 import { entryKey } from "../entry-refs";
@@ -392,6 +394,31 @@ describe("entry form", () => {
     expect(await form.submit()).toBeNull();
     expect(form.problem("course-name").value).toBeUndefined();
     expect(await content.getEntry("course-1")).toMatchObject({ record: { values: { "course-name": "A test" } } });
+  });
+
+  it("shows Japanese save and conflict controls while preserving both authors' values", async () => {
+    const labels = initializeHostedEditorLocale(document.implementation.createHTMLDocument().documentElement, "ja");
+    const project = brochureSite(), { studio, content } = await ruled(project, {
+      labels, publishing: { canPublish: false, plan: vi.fn(), apply: vi.fn() },
+    });
+    const key = keyOf(project, "course", "course-1"), form = createEntryForm(studio, key)!;
+    form.change("course-name", "My draft");
+    const bar = render(<SaveBar form={form} labels={studio.frame.labels} onCancel={() => {}} />);
+    expect(bar.getByRole("button", { name: "下書きを保存" })).toBeEnabled();
+    expect(bar.getByRole("status")).toHaveTextContent("未保存");
+    bar.unmount();
+    const record = contentOf(project).entries.find(({ id }) => id === "course-1")!;
+    await content.putEntry({ ...record, values: { ...record.values, "course-name": "Elsewhere" } });
+    await form.submit();
+    const clash = studio.dialog.value;
+    if (clash?.kind !== "clash") throw new Error("Expected a field conflict");
+    const view = render(<ClashDialog studio={studio} dialog={clash} readFiles={async () => []} onClose={() => { studio.dialog.value = null; }} />);
+    expect(view.getByRole("dialog", { name: "同じ項目が別の場所でも変更されました" })).toBeTruthy();
+    expect(view.getByRole("radio", { name: /自分の入力内容.*My draft/ })).toBeChecked();
+    fireEvent.click(view.getByRole("radio", { name: /別の場所で保存された内容.*Elsewhere/ }));
+    fireEvent.click(view.getByRole("button", { name: "下書きを保存" }));
+    await vi.waitFor(() => expect(studio.frame.toast.value).toBe("下書きを保存しました"));
+    expect(await content.getEntry("course-1")).toMatchObject({ record: { values: { "course-name": "Elsewhere" } } });
   });
 
   it("says why the answer to a clash was refused, at its field", async () => {

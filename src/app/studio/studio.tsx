@@ -240,7 +240,7 @@ function StudioDialogs({ studio, assets, integration }: { studio: StudioState; a
         case "template": return <TemplateDialog studio={studio} onClose={close} />;
         case "pages": return <SearchDialog site={studio.site} pagesOnly navigate={studio.go} openPage={(pathname) => studio.openPage(pathname)} onClose={close} />;
         case "notice": return <NoticeDialog title={open.title} message={open.message} onClose={close} />;
-        case "confirm": return <ConfirmStep title={open.title} message={open.message} action={open.action} {...(open.keep ? { keep: open.keep } : {})} onConfirm={open.run} onClose={close} />;
+        case "confirm": return <ConfirmStep title={open.title} message={open.message} action={open.action} keep={open.keep ?? studio.frame.labels.keepEditing} closeLabel={studio.frame.labels.close} onConfirm={open.run} onClose={close} />;
         case "file-details": return assets && <FileDetailsDialog assets={assets} file={open.file} onClose={close} />;
         case "view-file": return assets && <ViewFileDialog assets={assets} file={open.file} version={open.version} onClose={close} />;
         case "edit-image": return assets && <EditImageDialog assets={assets} file={open.file} onClose={close} />;

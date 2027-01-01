@@ -98,6 +98,7 @@ const listed = (names: readonly string[]) => (names.length > NAMED ? [...names.s
 
 export function createEntryActions(studio: Studio, store: (providerId: string) => EntryStore | undefined): EntryActions {
   const { site, frame } = studio;
+  const { labels } = frame;
   const saving = signal<ReadonlyMap<string, SaveState>>(new Map());
   const setState = (key: string, state: SaveState | null) => {
     const next = new Map(saving.value);
@@ -150,11 +151,11 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
     const known = fieldsOf(ref);
     const kept = (values: EntryValues): EntryValues => (known.size ? Object.fromEntries(Object.entries(values).filter(([id]) => known.has(id))) : values);
     const outcome = target ? await saveEntryDraft({
-      store: target, keepMine,
+      store: target, keepMine, labels,
       draft: { ...draft, base: draft.base && kept(draft.base), submitted: draft.submitted && kept(draft.submitted), values: kept(draft.values) },
       onDispatch: (fields) => site.drafts.dispatch(key, draft.values, fields),
     })
-      : { status: "failed" as const, message: "This project can only be read here." };
+      : { status: "failed" as const, message: labels.readOnly };
     if (outcome.status === "saved") {
       const before = recordOf(key);
       const now = new Date().toISOString();
@@ -184,7 +185,7 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
       batch(() => { setState(key, null); setRefusal(key, { values: draft.values, fields: outcome.diagnostics }); });
       return "refused";
     }
-    setState(key, { status: "failed", message: outcome.status === "gone" ? "This entry was removed elsewhere. Your text stays in this browser." : outcome.message });
+    setState(key, { status: "failed", message: outcome.status === "gone" ? labels.gone : outcome.message });
     return "stopped";
   };
   /** Saves the named fields as `from` has them and keeps what else was typed. */
@@ -320,8 +321,8 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
         studio.version.value = "draft";
         studio.inspect.value = true;
       });
-      const remark = info?.state === "attention" ? "Needs attention" : local ? "Local only" : undefined;
-      frame.notify([created ? "Entry added" : "Draft saved", remark].filter(Boolean).join(" · "));
+      const remark = info?.state === "attention" ? labels.attention : local ? "Local only" : undefined;
+      frame.notify([created ? labels.entryAdded : labels.draftSaved, remark].filter(Boolean).join(" · "));
       return result;
     },
     async askRules(key, values) {
@@ -405,12 +406,10 @@ export function createEntryActions(studio: Studio, store: (providerId: string) =
       else if (kind === "revert") ask(`Discard ${local}draft?`, recordOf(key)?.lifecycle === "draft" ? "This restores the original fields. The entry stays unpublished." : "This restores the original fields and placements.", `Discard ${local}draft`, () => actions.revert(key), "Original restored");
     },
     askResetAll() {
-      const counted = (count: number, one: string, more: string) => (count === 0 ? "" : count === 1 ? ` ${one}` : ` ${count} ${more}`);
       const turns = (to: ContentEntryRecord["lifecycle"]) => everyKey().filter((key) => turned(key) === to).length;
-      const back = counted(turns("published"), "One unpublished entry is published again.", "unpublished entries are published again.")
-        + counted(turns("draft"), "One entry is taken offline again.", "entries are taken offline again.")
-        + counted(removed().length, "One removed entry comes back.", "removed entries come back.");
-      ask("Reset all drafts?", `${studio.publishing ? "This takes back what everyone on the team has changed since the last publish, and removes new entries. The published content" : "This removes local edits and new entries. The published site"} stays unchanged.${back}`, "Reset all drafts", () => actions.resetAll(), "All drafts reset");
+      const back = labels.resetCounts(turns("published"), turns("draft"), removed().length);
+      const warning = studio.publishing ? labels.resetTeam : "This removes local edits and new entries. The published site stays unchanged.";
+      ask(labels.resetQuestion, warning + back, labels.resetAll, () => actions.resetAll(), labels.resetDone);
     },
     askUnpublish: (key) => askUnlessKept(key, "Unpublish this entry?", `${gone} It stays here as a draft, and "Publish again" brings it back. Template code that names the entry directly is not checked.`, "Unpublish", () => actions.unpublish(key), `Unpublished · Leaves the site with the next ${next}`),
     askTrash(key) {

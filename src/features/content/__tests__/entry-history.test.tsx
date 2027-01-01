@@ -1,5 +1,6 @@
 import { signal } from "@takazudo/zfb/zudo-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { initializeHostedEditorLocale, type EditorLabels } from "../../../app/editor-locale";
 import { computeSiteProjectRevision } from "../../../app/empty-site-project";
 import { createProductionProviderIntegration } from "../../../app/provider-integration";
 import type { ContentFieldDefinition } from "../../../content";
@@ -32,16 +33,29 @@ const save = async (text: string) => {
   await editorial.saveFields({ entry, expected, values: { [heading]: text }, clear: [], operationKey: `test-${text}` });
 };
 /** The history as the editor shows it: every save, a restored version too, makes it read the list again. */
-function open({ blocked, ...own }: { blocked?: string } & Partial<Pick<ContentEditorialBoundary, "listRevisions" | "restoreRevision">> = {}) {
+function open({ blocked, labels, ...own }: { blocked?: string; labels?: EditorLabels } & Partial<Pick<ContentEditorialBoundary, "listRevisions" | "restoreRevision">> = {}) {
   const refreshKey = signal(0);
   const onRestored = vi.fn(async () => { refreshKey.value += 1; });
   const boundary = new Proxy(editorial, { get: (target, name) => Reflect.get(name in own ? own : target, name) });
-  render(<EntryHistory editorial={boundary} entry={entry} fields={fields} say={(field, value) => `${field.key}: ${String(value)}`} refreshKey={refreshKey} blocked={signal(blocked ?? null)} onRestored={onRestored} />);
+  render(<EntryHistory labels={labels} editorial={boundary} entry={entry} fields={fields} say={(field, value) => `${field.key}: ${String(value)}`} refreshKey={refreshKey} blocked={signal(blocked ?? null)} onRestored={onRestored} />);
   return { onRestored, refreshKey };
 }
 const rows = () => screen.queryAllByRole("listitem").flatMap((row) => within(row).queryByText(/^\d+$/u)?.textContent ?? []);
 
 describe("EntryHistory", () => {
+  it("compares and restores in Japanese without translating content or host field labels", async () => {
+    await save("Second heading");
+    const { onRestored } = open({ labels: initializeHostedEditorLocale(document.implementation.createHTMLDocument().documentElement, "ja") });
+    await waitFor(() => expect(rows()).toEqual(["2", "1"]));
+    fireEvent.click(screen.getByRole("button", { name: "第1版と比較" }));
+    expect(await screen.findByRole("rowheader")).toHaveTextContent("Heading");
+    expect(screen.getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["heading: Review in small loops", "heading: Second heading"]);
+    fireEvent.click(screen.getByRole("button", { name: "第1版を復元" }));
+    await waitFor(() => expect(rows()).toEqual(["3", "2", "1"]));
+    expect(onRestored).toHaveBeenCalledOnce();
+    expect(screen.getByRole("status")).toHaveTextContent("第1版の内容を新しい版として復元しました。");
+  });
+
   it("says so while nothing was saved yet", async () => {
     open();
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("No saved versions yet. The first save starts the history."));

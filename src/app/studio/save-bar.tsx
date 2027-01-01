@@ -2,29 +2,30 @@ import { computed, Show, type Child, type Scope } from "@takazudo/zfb/zudo-react
 import { LineIcon } from "../../components/icons/line-icon";
 import { layerOpen } from "../../components/overlay";
 import { Button } from "../../components/ui";
+import type { EditorLabels } from "../editor-locale";
 import type { EntryForm } from "./entry-form";
 
 /** One save for everything typed into an Entry, wherever its fields are edited. */
-export function SaveBar({ form, of = "entry", onCancel }: { form: EntryForm; of?: "entry" | "metadata"; onCancel: () => void }): Child {
+export function SaveBar({ form, labels, of = "entry", onCancel }: { form: EntryForm; labels: EditorLabels; of?: "entry" | "metadata"; onCancel: () => void }): Child {
   const saving = computed(() => form.writing.value?.status === "saving");
   const uncertain = computed(() => form.writing.value?.status === "unconfirmed");
   const failure = computed(() => { const state = form.writing.value; return state && state.status !== "saving" ? state.message : null; });
   return <>
     <Show when={computed(() => failure.value !== null)}>{() => (
-      <p class="cms-save-error" role="alert"><LineIcon name="circle-alert" size={16} /><span>{computed(() => failure.value ?? "")}</span><Show when={computed(() => !uncertain.value)}>{() => <Button size="sm" type="submit">Try again</Button>}</Show></p>
+      <p class="cms-save-error" role="alert"><LineIcon name="circle-alert" size={16} /><span>{computed(() => failure.value ?? "")}</span><Show when={computed(() => !uncertain.value)}>{() => <Button size="sm" type="submit">{labels.retry}</Button>}</Show></p>
     )}</Show>
     <div class="cms-save-bar">
-      <SaveHint form={form} of={of} />
+      <SaveHint labels={labels} form={form} of={of} />
       <span class="cms-spacer" />
-      <Button on:click={onCancel}>Cancel</Button>
-      <Button type="submit" variant="primary" busy={saving} disabled={computed(() => !form.dirty.value || uncertain.value)}><LineIcon name="check" size={of === "entry" ? 17 : 16} />Save draft</Button>
+      <Button on:click={onCancel}>{labels.cancel}</Button>
+      <Button type="submit" variant="primary" busy={saving} disabled={computed(() => !form.dirty.value || uncertain.value)}><LineIcon name="check" size={of === "entry" ? 17 : 16} />{labels.saveDraft}</Button>
     </div>
   </>;
 }
 
-function SaveHint({ form, of }: { form: EntryForm; of: "entry" | "metadata" }): Child {
+function SaveHint({ form, labels, of }: { form: EntryForm; labels: EditorLabels; of: "entry" | "metadata" }): Child {
   const { stage } = form;
-  const text = { saving: "Saving…", unsaved: "Unsaved", unconfirmed: "Unconfirmed", draft: "Draft saved", saved: "Saved", published: "Published", offline: "Unpublished" } as const;
+  const text = { saving: labels.saving, unsaved: labels.unsaved, unconfirmed: labels.unconfirmed, draft: labels.draftStatus, saved: labels.saved, published: labels.published, offline: labels.unpublished };
   return (
     <span class="cms-save-hint" role="status">
       <Show when={computed(() => stage.value !== "saving" && stage.value !== "unsaved" && stage.value !== "unconfirmed")} fallback={() => <i class="cms-draft-dot" />}>{() => <LineIcon name={computed(() => (stage.value === "offline" ? "cloud-off" : stage.value === "draft" || of === "metadata" ? "circle-check" : "check"))} size={15} />}</Show>
