@@ -2,7 +2,9 @@
 /* global AbortController, AbortSignal, structuredClone */
 // Shared mechanics for the packed-install proof. Consumer commands always run
 // from the copied host, with its own installed dependencies and no root overrides.
+import assert from "node:assert/strict";
 import { execFile as execFileCallback, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cp, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -198,11 +200,63 @@ ${FIRST_PARTY.map((name) => `  ${JSON.stringify(name)}: ${JSON.stringify(tarball
   return manifest;
 }
 
-/** @param {string} directory @param {string} destination */
-export async function packPackage(directory, destination) {
+/**
+ * Only the offline synthetic tarball fixture reuses pnpm 12's manager graph.
+ * Keep the original bytes, including the blank line before the application
+ * document. Review the graph and digest together on a package-manager update.
+ * @param {string} lock Repository pnpm-lock.yaml
+ * @param {string} packageManager Repository package.json declaration
+ */
+export async function offlineFixtureManagerLock(lock, packageManager) {
+  const { parseAllDocuments } = await import("yaml");
+  const docs = parseAllDocuments(lock, { uniqueKeys: true });
+  assert.ok(docs.length === 2 && docs.every((doc) => !doc.errors.length && !doc.warnings.length),
+    "Expected separate, valid pnpm configuration and application documents");
+  const [manager, application] = docs;
+  const boundary = application.range?.[0];
+  assert.ok(boundary && application.hasIn(["importers", "."]) && application.has("settings"),
+    "Missing pnpm application document");
+  const configuration = lock.slice(0, boundary);
+  const graph = manager.toJS({ maxAliasCount: 0 });
+  const version = "12.30.1";
+  const root = `pnpm@${version}`;
+  assert.deepEqual(graph?.importers, {
+    ".": { configDependencies: {}, packageManagerDependencies: { pnpm: { specifier: version, version } } },
+  }, "Unexpected pnpm configuration importer");
+  const edges = graph.snapshots?.[root]?.optionalDependencies;
+  assert.ok(edges && Object.keys(edges).length === 16, "Expected 16 pnpm native dependencies");
+  const keys = [root];
+  for (const [name, target] of Object.entries(edges)) {
+    assert.ok(name.startsWith("@pnpm/exe.") && target === version, "Unexpected pnpm native dependency");
+    const key = `${name}@${version}`;
+    assert.deepEqual(graph.snapshots[key], { optional: true }, "Invalid pnpm native snapshot");
+    keys.push(key);
+  }
+  assert.deepEqual(Object.keys(graph.packages ?? {}).sort(), keys.sort(), "Invalid pnpm package closure");
+  assert.deepEqual(Object.keys(graph.snapshots).sort(), keys, "Invalid pnpm snapshot closure");
+  for (const key of keys) {
+    const resolution = graph.packages[key]?.resolution;
+    const integrity = resolution?.integrity;
+    assert.ok(typeof integrity === "string" && /^sha512-[A-Za-z0-9+/]{86}==$/u.test(integrity),
+      `Missing or invalid integrity for ${key}`);
+    assert.deepEqual(resolution, { integrity }, `Unexpected origin for ${key}`);
+    if (key === root) {
+      const hex = Buffer.from(integrity.slice(7), "base64").toString("hex");
+      assert.equal(packageManager, `${root}+sha512.${hex}`, "Mismatched packageManager declaration");
+    }
+  }
+  // Also pin every platform, digest and field, even for a well-formed replacement graph.
+  assert.equal(createHash("sha256").update(configuration).digest("hex"),
+    "4c558028a94637090a9743314c97e6afbb55f45ab9d6aa5010dba92f65842c3e",
+    "Unsupported pnpm configuration bytes");
+  return configuration;
+}
+
+/** @param {string} directory @param {string} destination @param {NodeJS.ProcessEnv} [env] */
+export async function packPackage(directory, destination, env = process.env) {
   await mkdir(destination, { recursive: true });
   const before = new Set(await readdir(destination));
-  await run(pnpm, ["pack", "--pack-destination", destination], directory);
+  await run(pnpm, ["pack", "--pack-destination", destination], directory, { env });
   const added = (await readdir(destination)).filter((path) => path.endsWith(".tgz") && !before.has(path));
   if (added.length !== 1) throw new Error(`Expected one new pnpm pack tarball from ${directory}, found ${added.length}`);
   return `file:${join(destination, added[0])}`;
