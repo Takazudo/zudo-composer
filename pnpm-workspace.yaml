@@ -25,3 +25,9 @@ allowBuilds:
 # version in place before install makes the audit reject the still-committed
 # old entry; `pnpm clean --lockfile` clears that error but re-resolves every
 # `^` range in the repo, which is a much wider change than the bump itself.
+
+trustPolicyExclude:
+  - '@takazudo/*'
+
+minimumReleaseAgeExclude:
+  - '@takazudo/*'

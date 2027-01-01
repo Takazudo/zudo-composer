@@ -2,3 +2,9 @@ packages: []
 allowBuilds:
   esbuild: true
   "@zudo-composer/component-contract@git+https://github.com/Takazudo/zudo-composer.git": true
+
+trustPolicyExclude:
+  - '@takazudo/*'
+
+minimumReleaseAgeExclude:
+  - '@takazudo/*'
