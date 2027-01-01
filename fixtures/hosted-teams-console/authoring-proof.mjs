@@ -7,6 +7,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { chromium } from "@playwright/test";
+import { buildComparison } from "./publish-comparison.mjs";
 import { Miniflare } from "miniflare";
 import { applyTeamsMigrations, invite, issueLoginCode, redeemCode, resolveIdentity } from "zudo-composer/hosted-teams";
 import { createMemoryMailSink } from "zudo-composer/hosted-teams/testing";
@@ -88,6 +89,8 @@ try {
       return { ...target, kind, userId, clientId, grantId, role, scopes };
     };
   }
+  const compare = await buildComparison();
+  const comparison = [];
   const operations = Array.from({ length: 194 }, (_, i) => ({ kind: "set-fields", modelId: "faq", recordId: "faq-" + i,
     generation: 1, values: { question: i === 0 ? "Long title " + "x".repeat(180) : "Question " + i } }));
   for (const locale of locales) {
@@ -160,6 +163,14 @@ try {
         await page.emulateMedia({ colorScheme: theme });
         await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
         const tag = [locale, name, theme, width].join("-");
+        if (name === "sample-unknown" || name === "reconciliation-needed") {
+          const unknown = name === "sample-unknown";
+          const status = page.locator(".zc-teams-review").getByRole("status");
+          assert.ok(await status.isVisible(), tag);
+          assert.equal(await status.innerText(), locale === "ja"
+            ? (unknown ? "結果が不明です。再試行する前に処理の受領記録を確認してください。" : "CMSにはすでに反映されています。ワークスペースと監査の受領記録を確認してください。")
+            : (unknown ? "Outcome unknown. Check the receipt before retrying." : "CMS updated. Check the workspace and audit receipt."), tag);
+        }
         await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished)));
         const measures = await page.evaluate(() => {
           const el = document.querySelector(".zc-teams-review .zc-button") ?? document.querySelector(".zc-button") ?? document.body;
@@ -285,10 +296,13 @@ try {
     assert.equal((await store.head("content")).generation, 2);
     const after = await hostedProviderFromContentRecords((await store.snapshot("content")).records, provider.providerId);
     assert.equal(after.entries.filter(row => /^faq-\d+$/.test(row.id) && row.lifecycle === "published").length, 194);
+    comparison.push(...await compare(browser, dir, locale, after));
     await inspect("published", path);
     assert.equal(await page.locator('[name="decision"]').count(), 0);
     await page.close();
   }
+  await writeFile(join(dir, "editor-comparison.json"), JSON.stringify(comparison, null, 2));
+  console.log(comparison.length, "synthetic editor publish comparisons passed");
   await writeFile(join(dir, "metrics.json"), JSON.stringify(metrics, null, 2));
   console.log(metrics.length, "synthetic console renders passed");
 } finally {

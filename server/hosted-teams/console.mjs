@@ -1983,8 +1983,8 @@ ${errorSummary([{ message: labels.settingsSignIn }], labels)}
 				applying: "適用中",
 				succeeded: "完了",
 				failed: "失敗",
-				unknown: "結果不明",
-				"reconciliation-needed": "照合が必要"
+				unknown: "結果が不明です。再試行する前に処理の受領記録を確認してください。",
+				"reconciliation-needed": "CMSにはすでに反映されています。ワークスペースと監査の受領記録を確認してください。"
 			};
 			const counts = {
 				added: "追加",

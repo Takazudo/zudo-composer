@@ -594,7 +594,9 @@ ${errorSummary([{ message: labels.settingsSignIn }], labels)}
       const publish = view.kind === "publish";
       const title = publish ? (ja ? "公開内容の確認" : "Review publication") : (ja ? "下書きの変更を確認" : "Review draft changes");
       const states: Record<string, string> = { ready: "保存可能", empty: "変更なし", pending: "確認待ち", expired: "期限切れ", stale: "再確認が必要", rejected: "拒否済み", approved: "承認済み",
-        applying: "適用中", succeeded: "完了", failed: "失敗", unknown: "結果不明", "reconciliation-needed": "照合が必要" };
+        applying: "適用中", succeeded: "完了", failed: "失敗",
+        unknown: "結果が不明です。再試行する前に処理の受領記録を確認してください。",
+        "reconciliation-needed": "CMSにはすでに反映されています。ワークスペースと監査の受領記録を確認してください。" };
       const counts: Record<string, string> = { added: "追加", changed: "変更", removed: "削除", skipped: "スキップ", blocked: "不可", unchanged: "変更なし" };
       const en: Record<string, string> = { pending: "Awaiting review", stale: "Changes are out of date. Request a new plan.", expired: "Review expired. Request a new plan.",
         applying: "Applying changes", unknown: "Outcome unknown. Check the receipt before retrying.",

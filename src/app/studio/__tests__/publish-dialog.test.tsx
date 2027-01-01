@@ -52,8 +52,11 @@ describe("publishing from the drafts", () => {
     const { studio, view, offered } = await open({ unsaved: true });
     const refreshed = vi.spyOn(studio.site, "refreshPublished");
     studio.dialog.value = { kind: "publish" };
-    await vi.waitFor(() => expect(view.getByRole("status").textContent).toBe("3 entries change in the published content."));
-    expect(rows(view)).toEqual(["Life drawingCourse · Name", "EtchingCourse · New entry", "PrintmakingCourse · Removed"]);
+    // The removed title comes from the published index, which can finish after the plan.
+    await vi.waitFor(() => {
+      expect(view.getByRole("status").textContent).toBe("3 entries change in the published content.");
+      expect(rows(view)).toEqual(["Life drawingCourse · Name", "EtchingCourse · New entry", "PrintmakingCourse · Removed"]);
+    });
     expect(view.getByText("Text you have not saved stays out: 1 entry.")).toBeTruthy();
     expect(offered.apply).not.toHaveBeenCalled();
     fireEvent.click(view.getByRole("button", { name: "Publish" }));

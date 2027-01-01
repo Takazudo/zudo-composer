@@ -133,6 +133,7 @@ jobs:
           name: hosted-authoring-review
           path: |
             test-results/hosted-authoring-review/metrics.json
+            test-results/hosted-authoring-review/editor-comparison.json
             test-results/hosted-authoring-review/*.png
           retention-days: 7
           if-no-files-found: error
