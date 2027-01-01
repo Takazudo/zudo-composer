@@ -51,6 +51,8 @@
   font-size: 15px;
   line-height: 1.8;
 }
+/* CodeMirror mounts one flush before the waiting text is removed. Only one may occupy space. */
+.sg-content-markdown-editor__waiting:has(+ .sg-content-markdown-editor__mount:not(:empty)) { display: none; }
 .sg-content-markdown-editor__failed { display: grid; justify-items: start; gap: 8px; padding: 10px 12px; border-block-end: 1px solid var(--color-border); color: var(--color-danger); font-size: 13px; }
 .sg-content-markdown-editor__failed p { margin: 0; }
 .sg-content-markdown-editor__preview { height: 420px; overflow: auto; overscroll-behavior: contain; }
