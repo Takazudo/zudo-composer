@@ -84,13 +84,31 @@ try {
     await read(history.getByRole("listitem"));
     await history.getByRole("button", { name: "Close" }).click();
   };
+  // More also offers lifecycle actions, so it can appear before AI is available.
+  // Subscribe before navigation. The reload proof deliberately holds an image open.
+  const withArticleReady = async (navigate) => {
+    const [scope] = await Promise.all([
+      page.waitForResponse((response) => {
+        const request = response.request();
+        if (response.url() !== `${host.origin}/__zudo_composer_content_provider` || request.headers()["x-zudo-composer-operation"] !== "content-ai-scope") return false;
+        const { entry } = request.postDataJSON();
+        return entry.providerId === "content-filesystem" && entry.modelId === "articles" && entry.recordId === "article-the-quiet-hour";
+      }),
+      navigate(),
+    ]);
+    const answer = await scope.json();
+    expect(answer).toMatchObject({ ok: true, result: { ok: true } });
+    expect(answer.result.value.length).toBeGreaterThan(0);
+    // The Markdown editor takes over from its placeholder above More.
+    await expect(page.getByRole("textbox", { name: /^Body\b/ })).toBeEditable({ timeout: 30_000 });
+  };
   // A freshly started dev server may still be discovering the preview frame's dependencies; let it settle first.
   const restart = async () => { settling = true; await host.restart(); };
   const visit = async () => {
     settling = true;
     await page.goto(`${host.origin}/website-preview`, { waitUntil: "networkidle" });
     settling = false;
-    await page.goto(article("article-the-quiet-hour"), { waitUntil: "networkidle" });
+    await withArticleReady(() => page.goto(article("article-the-quiet-hour"), { waitUntil: "networkidle" }));
   };
   const RENDERING = /Showing it on its page/, READY = /Ready to review/, STALE = /The entry changed after this proposal was made/;
   const prepare = async (text, expected = READY) => {
@@ -237,7 +255,8 @@ try {
 
   await prepare("![Slow figure](/zc-slow-figure.png)");
   hold();
-  await page.reload();
+  await withArticleReady(() => page.reload());
+  await expect(title).toHaveValue("The quiet hour, edited meanwhile", { timeout: 30_000 });
   await openPanel();
   await stillDisabled(RENDERING);
   release();
