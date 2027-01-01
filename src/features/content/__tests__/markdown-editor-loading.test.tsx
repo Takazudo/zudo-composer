@@ -10,8 +10,10 @@ afterEach(() => { cleanup(); source.load.mockReset(); });
 const editor = (value = signal("一行目\n\n二行目")) => ({ value, ...render(<MarkdownEditor identity="entry:body" label="Body" labelledBy="body" value={value} initialMode="edit" onChange={() => undefined} />) });
 
 describe("a Markdown field before its source editor is there", () => {
-  it("shows the text and offers no formatting yet", async () => {
-    source.load.mockReturnValue(new Promise(() => undefined));
+  it("mounts one editor with the latest text and enables formatting only when ready", async () => {
+    const module = await import("../markdown-source");
+    let release!: () => void;
+    source.load.mockReturnValue(new Promise((resolve) => { release = () => resolve(module); }));
     const { container, value } = editor();
     await settle();
     const waiting = container.querySelector(".sg-content-markdown-editor__waiting")!;
@@ -20,6 +22,25 @@ describe("a Markdown field before its source editor is there", () => {
     value.value = "書き直した"; await settle();
     expect(waiting.textContent).toBe("書き直した");
     expect(screen.queryByRole("alert")).toBeNull();
+    release();
+    await settleTasks();
+    expect(waiting).not.toBeInTheDocument();
+    expect(container.querySelectorAll(".cm-editor")).toHaveLength(1);
+    expect(container.querySelector(".cm-content")).toHaveTextContent("書き直した");
+    expect(screen.getByRole("button", { name: "Bold" })).toBeEnabled();
+  });
+
+  it("does not mount after leaving the field during the import", async () => {
+    const createMarkdownEditor = vi.fn();
+    let release!: () => void;
+    source.load.mockReturnValue(new Promise((resolve) => { release = () => resolve({ createMarkdownEditor }); }));
+    const { unmount } = editor();
+    await settle();
+    expect(source.load).toHaveBeenCalledOnce();
+    unmount();
+    release();
+    await settleTasks();
+    expect(createMarkdownEditor).not.toHaveBeenCalled();
   });
 
   it("keeps the text on the page and says what to do when the source editor does not load", async () => {
