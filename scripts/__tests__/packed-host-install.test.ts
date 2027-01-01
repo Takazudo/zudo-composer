@@ -368,14 +368,14 @@ async function assertOfflineResolution(
 }
 
 describe("real bounded package/install and negative mechanics", () => {
-  it("cannot replace a missing local tarball with manager lock records", async () => {
+  async function assertMissingTarball(name: string, tarballs: Record<string, string>) {
     const fixture = await offlineFixture();
     const { workspace } = fixture;
     const archive = join(workspace, "missing.tgz");
-    const missing = Object.fromEntries(FIRST_PARTY.map((name) => [name, `file:${archive}`]));
+    const missing = { ...tarballs, [name]: `file:${archive}` };
     const { host, env } = await offlineHost(fixture, missing);
     const failure = await run(pnpm, ["install", "--offline", "--no-frozen-lockfile"], host, { env })
-      .then(() => { throw new Error("Installed without local tarballs"); },
+      .then(() => { throw new Error(`Installed without ${name}`); },
         (error: import("node:child_process").ExecException & { timedOut?: boolean }) => error);
     expect(typeof failure.code === "number" && Number.isInteger(failure.code)).toBe(true);
     expect(failure.code).not.toBe(0);
@@ -384,11 +384,17 @@ describe("real bounded package/install and negative mechanics", () => {
     expect(failure.timedOut ?? false).toBe(false);
     const output = [failure.stdout, failure.stderr].join("\n");
     expect(output).toContain(`Could not install from "${archive}" as it does not exist.`);
-    expect(output).toContain(`Failed to resolve zudo-composer@file:${archive}`);
+    expect(output).toContain(`Failed to resolve ${name}@file:${archive}`);
+  }
+
+  it("cannot replace a missing local tarball with manager lock records", async () => {
+    const { tarballs } = await packOfflineFixture(await offlineFixture());
+    // pnpm may resolve either direct dependency first. Leave only one archive missing per host.
+    await assertMissingTarball("zudo-composer", tarballs);
+    await assertMissingTarball("@zudo-composer/component-contract", tarballs);
   });
 
-  it("resolves public ESM entries and the transitive import-only contract from exact offline tarballs", async () => {
-    const fixture = await offlineFixture();
+  async function packOfflineFixture(fixture: OfflineFixture) {
     const { workspace, manager, cache } = fixture;
     const tarballs: Record<string, string> = {};
     const packedIntegrity: Record<string, string> = {};
@@ -418,6 +424,13 @@ describe("real bounded package/install and negative mechanics", () => {
       expect(await readFile(join(source, "pnpm-lock.yaml"), "utf8")).toBe(manager);
       expect((await tree(cache)).filter((path) => /(^|\/)metadata(-|\/|$)/u.test(path))).toEqual([]);
     }
+    return { tarballs, packedIntegrity };
+  }
+
+  it("resolves public ESM entries and the transitive import-only contract from exact offline tarballs", async () => {
+    const fixture = await offlineFixture();
+    const { manager } = fixture;
+    const { tarballs, packedIntegrity } = await packOfflineFixture(fixture);
     const { host, env, path } = await offlineHost(fixture, tarballs);
     // Offline ensures this tiny probe cannot silently substitute registry packages.
     await run(pnpm, ["install", "--offline", "--no-frozen-lockfile"], host, { env });
