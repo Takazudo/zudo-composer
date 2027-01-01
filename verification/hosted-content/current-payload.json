@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "59432bd24f78c9ae6e763b53b3762e1349c5471e",
-  "payloadSha256": "6d75ae8e572988e4b312ce63c28cab1cc416b5847af6cd5dca260a6f4eb133c0",
+  "packageOutputSha": "5fc77d83fd58bd499e803e7930beaa48b639a1db",
+  "payloadSha256": "17987c1304f9277784ef57889e7fcd87b114f80a572284ef1c67055ebd2d5f19",
   "rawPackageJsonSha256": "b8b6095873d9536eae486491495a9984b6d1236347cafad5ce9ddaa8aa1bc3bf",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -3552,9 +3552,9 @@
     },
     {
       "path": "src/features/content/markdown-editor.css",
-      "bytes": 3422,
+      "bytes": 3629,
       "mode": 420,
-      "sha256": "f71bd8ee7f7a76d90f1cf965b02c04be68066753f18e4733aea2bb85eb8cf47e"
+      "sha256": "e707ced2730bd1807a2616b4a3c505d444e4121806d798fd859dc903a374f12f"
     },
     {
       "path": "src/features/content/markdown-editor.tsx",
