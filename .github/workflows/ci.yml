@@ -161,9 +161,9 @@ jobs:
       - run: pnpm contract:external-install
       - run: pnpm ui:external-install
 
-  # The Blog Content editor's history and Content-AI journeys against a
+  # The Blog Content editor's history, Content-AI and Markdown startup journeys against a
   # disposable copy of the host served by `zudo-composer dev`, with the
-  # deterministic fake provider (not model evidence). Both own port 4179, so
+  # deterministic fake provider (not model evidence). All use port 4179, so
   # they run serially; each stops its dev server and removes its copy.
   content-browser:
     # Same runner image as validate: the Vite dev-server lanes fail on ubuntu-26.04.
@@ -178,6 +178,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:browser:content-history
       - run: pnpm test:browser:content-ai
+      - run: node verification/content-editorial/blog-markdown-startup.mjs
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
