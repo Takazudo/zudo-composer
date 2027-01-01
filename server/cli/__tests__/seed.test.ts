@@ -39,7 +39,7 @@ async function installedHost() {
   const manifest = JSON.parse(await readFile(join(APP_ROOT, "package.json"), "utf8"));
   await writeFile(join(host, "package.json"), JSON.stringify({
     name: "seed-installed-host", version: "0.0.0", private: true, type: "module",
-    devDependencies: { "zudo-composer": manifest.version, "@zudo-composer/ui": manifest.devDependencies["@zudo-composer/ui"], "@takazudo/zfb": manifest.peerDependencies["@takazudo/zfb"] },
+    devDependencies: { "zudo-composer": manifest.version, "@zudo-composer/ui": manifest.devDependencies["@zudo-composer/ui"], "@takazudo/zfb": manifest.devDependencies["@takazudo/zfb"] },
   }));
   const source = await readFile(join(APP_ROOT, "packages/demo-sample/site-project.json"), "utf8");
   await cp(join(APP_ROOT, "packages/demo-sample/cms/assets"), join(host, "cms/assets"), { recursive: true });

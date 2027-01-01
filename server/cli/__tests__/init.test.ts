@@ -92,7 +92,7 @@ describe("creator templates and written-version parity", () => {
     const config = await readFile(join(host, "zudo-composer.config.ts"), "utf8");
     expect(config).not.toContain("authoringAuthority");
     expect(config).toContain(`module: ${JSON.stringify(`${manifest.name}/host-document`)}`);
-    expect(manifest.dependencies["@takazudo/zfb"]).toBe(metadata.tool.peerDependencies["@takazudo/zfb"]);
+    expect(manifest.dependencies["@takazudo/zfb"]).toBe(metadata.tool.devDependencies["@takazudo/zfb"]);
     expect(manifest.dependencies).not.toHaveProperty("preact");
     expect(manifest.dependencies).not.toHaveProperty("tailwindcss");
     expect(scanConsumerHost({ root, hostRoot: host })).toEqual([]);
@@ -100,6 +100,12 @@ describe("creator templates and written-version parity", () => {
     const ignored = await readFile(join(host, ".gitignore"), "utf8");
     expect(ignored).not.toMatch(/^(?:cms\/|public\/|site-project\.json)$/m);
     expect(ignored).toMatch(/^\.zudo-authoring\.lock$/m);
+  });
+
+  it.each(["", "10.0.0", "10.1.0 || 10.2.0 || 10.2.1"])("rejects an invalid starter ZFB pin %s", async pin => {
+    const metadata = await readCreatorMetadata();
+    metadata.tool.devDependencies["@takazudo/zfb"] = pin;
+    expect(() => createHostManifest("creator-example", metadata)).toThrow("exact supported @takazudo/zfb");
   });
 
   it.each(["zudo-composer", "@zudo-composer/component-contract", "@takazudo/zfb"])("fails when a written runtime version drifts: %s", async (name) => {

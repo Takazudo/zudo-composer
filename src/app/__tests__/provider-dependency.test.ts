@@ -21,8 +21,8 @@ describe("owned UI pack dependency", () => {
     // The host supplies the runtime shared by the tool and its component pack.
     // Keeping a tool-owned dependency would allow a second physical copy.
     expect(pkg.dependencies["@takazudo/zfb"]).toBeUndefined();
-    expect(pkg.peerDependencies["@takazudo/zfb"]).toBe("10.1.0");
-    expect(pkg.devDependencies["@takazudo/zfb"]).toBe(pkg.peerDependencies["@takazudo/zfb"]);
+    expect(pkg.peerDependencies["@takazudo/zfb"]).toBe("10.1.0 || 10.2.0 || 10.2.1");
+    expect(pkg.devDependencies["@takazudo/zfb"]).toBe("10.2.1");
     for (const field of [pkg.dependencies, pkg.devDependencies, pkg.peerDependencies]) {
       expect(Object.keys(field).filter((name) => /^(?:preact(?:-|$)|@preact\/|@testing-library\/preact$)/.test(name))).toEqual([]);
     }

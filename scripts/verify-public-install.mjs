@@ -48,7 +48,7 @@ try {
   await writeFile(join(host, "package.json"), JSON.stringify({
     name: "public-entry-host", private: true, version: "0.0.0", type: "module", packageManager: toolPackage.packageManager,
     exports: { "./components": "./components/pack.mjs", "./renderer": "./renderer.mjs" },
-    dependencies: { ...tarballs, "@takazudo/zfb": toolPackage.peerDependencies["@takazudo/zfb"] },
+    dependencies: { ...tarballs, "@takazudo/zfb": toolPackage.devDependencies["@takazudo/zfb"] },
     // Public plugin/server type identity is compared with the host's Vite import.
     devDependencies: { typescript: hostTypescriptRange(toolPackage), "@types/node": toolPackage.devDependencies["@types/node"], vite: toolPackage.dependencies.vite },
   }, null, 2));
