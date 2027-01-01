@@ -151,6 +151,7 @@ try {
         await page.emulateMedia({ colorScheme: theme });
         await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
         const tag = [locale, name, theme, width].join("-");
+        await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished)));
         const measures = await page.evaluate(() => {
           const el = document.querySelector(".zc-teams-review .zc-button") ?? document.querySelector(".zc-button") ?? document.body;
           const css = window.getComputedStyle(el);
@@ -160,12 +161,16 @@ try {
             control: css.getPropertyValue("--control-h"), checked: document.querySelectorAll("input:checked").length, focus: document.activeElement.tagName,
             clipped: [...document.querySelectorAll("button,pre,article,label")].some(node => node.scrollWidth > node.clientWidth + 1) };
         });
-        metrics.push({ tag, ...measures });
+        const expected = name === "read-only" ? ["mcp:read"] : name === "member" ? memberScopes : name === "admin" ? adminScopes : [];
+        const visibleScopes = await page.locator('input[name="scope"]:visible:enabled').evaluateAll(inputs =>
+          inputs.filter(input => input.labels?.[0]?.innerText.trim()).map(input => input.value));
+        assert.deepEqual(visibleScopes, expected, tag);
+        metrics.push({ tag, ...measures, visibleScopes });
         assert.equal(measures.width, measures.client, tag);
         assert.equal(measures.checked, 0, tag);
         if (measures.box !== null) assert.ok(measures.box >= (measures.coarse ? 44 : measures.small ? 32 : 36), tag);
         assert.ok(measures.gutter && measures.control && measures.bg && measures.font.includes("system-ui") && !measures.clipped, tag);
-        await page.screenshot({ path: join(dir, tag + ".png") });
+        await page.screenshot({ path: join(dir, tag + ".png"), fullPage: expected.length > 0 });
       }
     }
     const consent = "/oauth/authorize?" + new URLSearchParams({ redirect_uri: client.redirect, client_id: client.id, response_type: "code",
@@ -203,6 +208,7 @@ try {
     await page.waitForSelector("h1:focus");
     assert.ok((await page.locator("body").innerText()).includes("26–50 / 194"));
     await page.locator('button[value="reject"]').focus();
+    await page.screenshot({ path: join(dir, locale + "-review-page-2.png"), fullPage: true });
     await page.keyboard.press("Enter");
     await page.waitForSelector("h1:focus");
     assert.ok((await page.locator("body").innerText()).includes(locale === "ja" ? "拒否済み" : "rejected"));
