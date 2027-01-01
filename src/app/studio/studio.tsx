@@ -209,7 +209,7 @@ function Middle({ studio, context }: { studio: StudioState; context: ValueContro
 function NotRead({ site, labels }: { site: AppServices["site"]; labels: EditorLabels }): Child {
   const trying = signal(false);
   const again = () => { trying.value = true; void site.refresh().finally(() => { trying.value = false; }); };
-  return <div class="cms-no-hits" role="alert"><p>{computed(() => site.error.value ?? labels.readFailed)}</p><Button busy={trying} on:click={again}>{labels.retry}</Button></div>;
+  return <div class="cms-no-hits" role="alert"><p>{computed(() => site.readFailure(labels.readFailed))}</p><Button busy={trying} on:click={again}>{labels.retry}</Button></div>;
 }
 
 function StudioDialogs({ studio, assets, integration }: { studio: StudioState; assets: AssetsState | null; integration: ProductionProviderIntegration }): Child {

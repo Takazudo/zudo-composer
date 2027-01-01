@@ -21,6 +21,8 @@ export interface SiteData {
   readonly phase: ReadonlySignal<"loading" | "ready" | "failed">;
   /** Why the last read or compile failed; the last good data stays up. */
   readonly error: ReadonlySignal<string | null>;
+  /** A failed read with the view's own wording when there is no diagnostic. */
+  readFailure(fallback: string): string;
   /** Records as the project holds them. */
   readonly saved: ReadonlySignal<SiteProject | null>;
   /** Saved records with unsaved edits in place. */
@@ -130,7 +132,8 @@ export function unfinishedEntries(project: SiteProject, published: SiteProject |
 
 export function createSiteData({ source, catalog, manifest, presentation, draftScope, drafts = createEntryDrafts() }: SiteDataOptions): SiteData {
   const phase = signal<"loading" | "ready" | "failed">("loading");
-  const error = signal<string | null>(null);
+  // null means no failure; undefined means indexing failed without a diagnostic.
+  const error = signal<string | null | undefined>(null);
   const saved = signal<SiteProject | null>(null);
   const published = signal<SiteProject | null>(null);
   const index = signal<SiteIndex | null>(null);
@@ -204,7 +207,7 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
       void indexOriginal();
     } catch (cause) {
       batch(() => {
-        error.value = cause instanceof Error ? cause.message : "The pages could not be read.";
+        error.value = cause instanceof Error ? cause.message : undefined;
         if (!index.value) phase.value = "failed";
       });
     } finally {
@@ -293,7 +296,9 @@ export function createSiteData({ source, catalog, manifest, presentation, draftS
     scheduleIndex(0);
   };
   return {
-    phase, error, saved, working, published, index, shown, original, drafts,
+    phase, saved, working, published, index, shown, original, drafts,
+    error: computed(() => error.value === undefined ? "The pages could not be read." : error.value),
+    readFailure: (fallback) => error.value || fallback,
     start() {
       if (started || disposed) return;
       started = true;
