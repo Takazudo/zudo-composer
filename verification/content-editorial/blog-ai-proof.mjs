@@ -237,7 +237,21 @@ try {
 
   await prepare("![Slow figure](/zc-slow-figure.png)");
   hold();
-  await page.reload();
+  // More can appear before the restored Article's AI action. Wait for its scope,
+  // not network idle: the candidate image must stay blocked through the Apply check.
+  const [scope] = await Promise.all([
+    page.waitForResponse((response) => {
+      const request = response.request();
+      if (response.url() !== `${host.origin}/__zudo_composer_content_provider` || request.headers()["x-zudo-composer-operation"] !== "content-ai-scope") return false;
+      const { entry } = request.postDataJSON();
+      return entry.providerId === "content-filesystem" && entry.modelId === "articles" && entry.recordId === "article-the-quiet-hour";
+    }),
+    page.reload(),
+  ]);
+  const answer = await scope.json();
+  expect(answer).toMatchObject({ ok: true, result: { ok: true } });
+  expect(answer.result.value.length).toBeGreaterThan(0);
+  await expect(title).toHaveValue("The quiet hour, edited meanwhile", { timeout: 30_000 });
   await openPanel();
   await stillDisabled(RENDERING);
   release();
