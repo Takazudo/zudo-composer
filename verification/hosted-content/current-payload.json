@@ -1,6 +1,6 @@
 {
-  "packageOutputSha": "c3cbf3f0ae0d09044df189dea6bb4b2850509e56",
-  "payloadSha256": "573067b8f230dbc73d05abe29fa6d0d73fb5e342bfb0ebd0f573cffeee6194ae",
+  "packageOutputSha": "b56ed3214d019789a421f207bbaabc2695bf1416",
+  "payloadSha256": "eb4581202a8cfa2d7dd750873e75eaf118522291b72f3ccf661d1274a9ea1899",
   "rawPackageJsonSha256": "b8b6095873d9536eae486491495a9984b6d1236347cafad5ce9ddaa8aa1bc3bf",
   "normalization": "Only package.json object-key order/whitespace; all metadata keys, values, dependency specs, exports and arrays retained. Every other file uses exact raw bytes and full permission mode.",
   "files": [
@@ -258,9 +258,9 @@
     },
     {
       "path": "plugins/admin-pages.mjs",
-      "bytes": 3937,
+      "bytes": 4085,
       "mode": 420,
-      "sha256": "52d5532d79e157a200914f52415e058e414ab784b349060d8e68011ebf7a3301"
+      "sha256": "313ce9a808e52b155bff998b883cf3da97f2a4c9d6702427e9de21a142ea56fe"
     },
     {
       "path": "plugins/component-pack-plugin.d.mts",
