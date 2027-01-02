@@ -44,12 +44,24 @@ describe("editor-only admin pages", () => {
     const root = await host();
     const execute = vi.fn(async () => ["Pencils"]);
     const service: AdminPageService = { authorize: vi.fn(async () => ({ ...identity, execute })) };
+    const plugin = adminPagesPlugin(root, pages, { service });
     const server = await createServer({ configFile: false, root, logLevel: "silent", server: { port: 0, host: "127.0.0.1" },
-      optimizeDeps: { noDiscovery: true }, plugins: [adminPagesPlugin(root, pages, { service })] });
+      optimizeDeps: { noDiscovery: true }, plugins: [plugin] });
     try {
       await server.listen();
       const url = server.resolvedUrls!.local[0]!;
-      const { installedAdminPages } = await server.ssrLoadModule(registry);
+      // Installed editor imports can carry Vite's dependency version.
+      const load = plugin.load;
+      if (typeof load !== "function") throw new Error("Missing registry loader");
+      const source = (id: string) => Reflect.apply(load, null, [id]);
+      const bare = source(registry);
+      expect(typeof bare).toBe("string");
+      expect(source(registry + "?v=dd407584") === bare).toBe(true);
+      for (const suffix of [".other?v=dd407584", "?raw", "?v=dd407584&url"]) {
+        expect(source(registry + suffix)).toBeUndefined();
+      }
+      const { installedAdminPages } = await server.ssrLoadModule(registry + "?v=dd407584");
+      expect(installedAdminPages.pages[0].id).toBe("inventory");
       const sent = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response());
       await installedAdminPages.send(data, new AbortController().signal);
       const headers = sent.mock.calls[0]![1]!.headers as Record<string, string>;

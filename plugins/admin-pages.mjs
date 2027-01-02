@@ -40,7 +40,9 @@ export function adminPagesPlugin(workspaceRoot, pages, options) {
       if (!hosted && config.command === "serve") capability = createDevCapability();
     },
     load(id) {
-      if (resolve(id) !== registry || (!hosted && !capability)) return;
+      // Vite versions installed dependencies. Leave resource queries such as ?raw to Vite.
+      const path = id.replace(/\?v=[a-f0-9]+$/i, "");
+      if (resolve(path) !== registry || (!hosted && !capability)) return;
       const imports = entries.map(({ page, path }) =>
         `{ ...${JSON.stringify(page)}, load: () => import(${JSON.stringify(fsModuleId(path))}) }`);
       const headers = { "content-type": "application/json", ...(capability ? { [FILE_PROVIDER_CAPABILITY_HEADER]: capability } : {}) };
